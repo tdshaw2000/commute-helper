@@ -130,3 +130,89 @@ def test_dark_mode(browser):
         page = open_page(browser, server, scheme="dark")
         background = page.evaluate("getComputedStyle(document.body).backgroundColor")
         assert background == "rgb(0, 0, 0)"
+
+
+def test_older_reply_cannot_undo_a_direction_switch(browser):
+    with serve() as server:
+        page = open_page(browser, server)
+        # Hold the next automatic-direction reply until after the user has switched.
+        held = []
+
+        def hold(route):
+            if "direction=" in route.request.url:
+                route.continue_()
+            else:
+                held.append(route)
+
+        page.route("**/api/departures*", hold)
+        page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
+        page.wait_for_function("() => true")
+        page.wait_for_timeout(200)
+        assert held, "the refresh on visibility should have been held"
+        page.click("#toggle")
+        page.wait_for_function(
+            "() => document.querySelector('#dir-label').textContent.startsWith('Marylebone')"
+        )
+        for route in held:
+            route.continue_()
+        page.wait_for_timeout(500)
+        assert page.locator("#dir-label").inner_text() == "Marylebone → Aylesbury"
+
+
+def _hide(page, hidden):
+    page.evaluate(
+        """(hidden) => {
+            Object.defineProperty(document, 'hidden', {configurable: true, get: () => hidden});
+            Object.defineProperty(document, 'visibilityState',
+                {configurable: true, get: () => hidden ? 'hidden' : 'visible'});
+            document.dispatchEvent(new Event('visibilitychange'));
+        }""",
+        hidden,
+    )
+
+
+def test_hidden_page_makes_no_requests_and_refreshes_on_return(browser):
+    with serve() as server:
+        page = open_page(browser, server)
+        requests = []
+        page.on("request", lambda r: requests.append(r.url) if "/api/" in r.url else None)
+        _hide(page, True)
+        page.clock.run_for(10 * 60_000)  # ten minutes in a background tab
+        assert requests == []
+        _hide(page, False)
+        page.wait_for_timeout(300)
+        assert any("/api/departures" in url for url in requests)
+        assert any("/api/tube" in url for url in requests)
+
+
+def test_override_ends_at_the_next_change_point(browser):
+    with serve() as server:
+        page = open_page(browser, server)
+        page.click("#toggle")
+        page.wait_for_function(
+            "() => document.querySelector('#dir-label').textContent.startsWith('Marylebone')"
+        )
+        # The page opened at 08:05 London; the override lasts until 11:00.
+        page.clock.run_for(3 * 3600_000)
+        page.wait_for_function(
+            "() => document.querySelector('#dir-note').textContent.startsWith('Automatic')"
+        )
+        assert page.evaluate("() => localStorage.getItem('commute.override')") is None
+
+
+def test_server_stale_flag_marks_recent_data_stale(browser):
+    with serve() as server:
+        page = open_page(browser, server)
+
+        def stale_tube(route):
+            response = route.fetch()
+            body = response.json()
+            body["stale"] = True
+            route.fulfill(response=response, json=body)
+
+        page.route("**/api/tube", stale_tube)
+        page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
+        page.wait_for_function(
+            "() => document.querySelector('#tube-updated').textContent.startsWith('Stale')"
+        )
+        assert page.locator("#tube-updated").inner_text() == "Stale · <1 min old"
