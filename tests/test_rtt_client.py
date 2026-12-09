@@ -14,7 +14,7 @@ from commute_helper.upstream import RequestBudget
 from tests.fixtures import load
 
 REFRESH = "refresh-secret-value"
-VERSION = "2026-01-18"
+VERSION = "2026-12-02"
 
 
 class FakeRtt:
