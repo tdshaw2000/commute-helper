@@ -9,9 +9,10 @@ from commute_helper.tfl.models import parse_line_ids
 
 log = logging.getLogger(__name__)
 
-# The RTT API version this app was built and tested against (pinned per design §4). Override with
-# RTT_API_VERSION once /api/info on the server reports the version the fixtures were recorded on.
-DEFAULT_RTT_API_VERSION = "2026-01-18"
+# The RTT API version this app was built and tested against (pinned per design §4): what /api/info
+# reported on the server on 2026-12-09, when the recorded fixtures were taken. RTT_API_VERSION
+# overrides it.
+DEFAULT_RTT_API_VERSION = "2026-12-02"
 
 
 class ConfigError(Exception):
