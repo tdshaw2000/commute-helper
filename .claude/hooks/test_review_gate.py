@@ -136,6 +136,8 @@ class RestMerge(GateTest):
             self.rest_merge() + " && gh pr merge 8 --auto": "gh api -X PUT",
             self.rest_merge() + " && gh pr merge 8 --admin --merge": "gh api -X PUT",
             self.rest_merge() + " && gh pr ready 8": "gh api -X PUT",
+            self.rest_merge() + " && command gh api -X PATCH repos/o/r/pulls/8 -F draft=false": "gh api -X PUT",
+            self.rest_merge() + " && sudo gh api -X PATCH repos/o/r/pulls/8 -F draft=false": "gh api -X PUT",
         }
         for command, contains in cases.items():
             with self.subTest(command=command):
@@ -221,6 +223,14 @@ class Ready(GateTest):
             "gh api repos/$GITHUB_REPOSITORY/pulls -f title=T -f head=h -f base=main",
             "GH_TOKEN=x gh api repos/o/r/pulls -f title=T -f head=h -f base=main",
             "gh api -X PATCH repos/o/r/pulls/7 --preview x -F draft=false",
+            "env -i gh api -X PATCH repos/o/r/pulls/7 -F draft=false",
+            "env -u FOO gh api -X PATCH repos/o/r/pulls/7 -F draft=false",
+            "command gh api -X PATCH repos/o/r/pulls/7 -F draft=false",
+            "/usr/bin/gh api -X PATCH repos/o/r/pulls/7 -F draft=false",
+            "sudo gh api -X PATCH repos/o/r/pulls/7 -F draft=false",
+            "env -i gh api repos/o/r/pulls -f title=T -f head=h -f base=main",
+            "gh api graphql -F query=@ready.graphql -f id=PR_x",
+            "gh api graphql --input body.json",
         ):
             with self.subTest(command=command):
                 self.blocked(command)
