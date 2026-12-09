@@ -280,7 +280,7 @@ def test_board_row_layout_short_name_and_delay(browser):
         assert row.locator(".time").inner_text() == "17:27"
         assert row.locator(".dest .short").inner_text() == "Aylesbury VP"
         assert row.locator(".status").inner_text() == "Exp 17:35"
-        assert row.locator(".note").inner_text() == "+8 min"
+        assert row.locator(".note").inner_text() == "+8 min  Earlier signalling problems"
         named = page.get_by_role("button", name=re.compile("Aylesbury Vale Parkway"))
         assert named.count() == 1
         assert "Aylesbury VP" not in (named.get_attribute("aria-label") or "")
@@ -356,7 +356,9 @@ def test_calling_points_use_the_dot_matrix_font(browser):
         )
         assert family.startswith('"Dot Matrix"'), family
         assert size == "15px"
-        assert page.get_by_text("London Marylebone").is_visible()  # full names in the stops
+        assert page.locator(
+            "#details-0 td", has_text="London Marylebone"
+        ).is_visible()  # full names
 
 
 def _clock_text(page):

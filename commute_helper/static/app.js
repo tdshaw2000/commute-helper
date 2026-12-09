@@ -94,7 +94,8 @@
 
   function platformCell(train) {
     const cell = el("span", "platform");
-    const box = el("span", "plat " + train.platformState, train.platform || "–");
+    const box = el("span", "plat " + train.platformState, train.platform || "-");
+    box.setAttribute("aria-hidden", "true");
     cell.append(box);
     const words =
       train.platformState === "confirmed"
@@ -102,38 +103,51 @@
         : train.platformState === "unconfirmed"
           ? "Platform " + train.platform + ", not yet confirmed"
           : "Platform unknown";
-    box.setAttribute("aria-hidden", "true");
     cell.append(el("span", "visually-hidden", words));
-    if (train.platformChangedFrom) cell.append(el("span", "plat-note", "was " + train.platformChangedFrom));
-    else if (train.platformState === "unconfirmed") cell.append(el("span", "plat-note", "not confirmed"));
     return cell;
   }
 
-  function statusLine(train) {
-    const line = el("span", "status");
-    if (train.bus) line.append(el("span", "flag", "Bus"));
-    if (train.altered) line.append(el("span", "flag bad", train.altered));
-    if (train.notCallingDestination && !train.altered) line.append(el("span", "flag bad", "Not calling"));
-    if (train.cancelled) {
-      line.append(el("span", "cancelled", "Cancelled"));
-    } else if (train.status === "On time") {
-      line.append(el("span", "ontime", "On time"));
-    } else if (train.status === "No report") {
-      line.append(el("span", "", "No report"));
+  // The agreed short name is what the board shows; a screen reader hears the full name.
+  function destinationCell(train) {
+    const cell = el("span", "dest");
+    const short = train.destinationShort || train.destination;
+    if (short === train.destination) {
+      cell.textContent = short;
     } else {
-      line.append(el("span", train.delayMinutes > 0 ? "late" : "", "Exp " + train.expected + " · " + train.status));
+      const visible = el("span", "short", short);
+      visible.setAttribute("aria-hidden", "true");
+      cell.append(visible, el("span", "visually-hidden", train.destination));
     }
-    return line;
+    return cell;
+  }
+
+  function statusText(train) {
+    if (train.cancelled) return "Cancelled";
+    if (train.status === "On time" || train.status === "No report") return train.status;
+    return "Exp " + train.expected;
+  }
+
+  // Further facts go on the line beneath, separated by two spaces (the font has no middle dot).
+  function noteText(train) {
+    const parts = [];
+    if (train.bus) parts.push("Bus");
+    if (train.altered) parts.push(train.altered);
+    else if (train.notCallingDestination) parts.push("Not calling");
+    if (!train.cancelled && train.status !== "On time" && train.status !== "No report") {
+      parts.push(train.status);
+    }
+    if (train.platformChangedFrom) parts.push("Platform was " + train.platformChangedFrom);
+    for (const reason of train.reasons || []) parts.push(reason);
+    return parts.join("  ");
   }
 
   function renderDetails(container, train) {
     container.textContent = "";
-    for (const reason of train.reasons || []) container.append(el("p", "reason", reason));
     const data = state.details.get(train.id);
     if (!train.id) {
       container.append(el("p", "", "Calling points unavailable"));
     } else if (!data || data.loading) {
-      container.append(el("p", "", "Loading calling points…"));
+      container.append(el("p", "", "Loading calling points..."));
     } else if (!data.callingPoints) {
       container.append(el("p", "", data.error || "Calling points unavailable"));
     } else {
@@ -146,7 +160,7 @@
         if (point.cancelled) expected = "Cancelled";
         else if (point.noReport) expected = "";
         else if (point.expected && point.expected !== point.scheduled) expected = "Exp " + point.expected;
-        row.append(el("td", "t", expected));
+        row.append(el("td", "t e", expected));
         row.append(el("td", "", point.name));
         body.append(row);
       }
@@ -171,7 +185,7 @@
   function trainRow(train, index) {
     const key = train.id || "row-" + index;
     const item = el("li");
-    const button = el("button", "train" + (train.cancelled ? " cancelled" : ""));
+    const button = el("button", "train");
     button.type = "button";
     button.dataset.key = key;
     const expanded = state.expanded.has(key);
@@ -179,9 +193,11 @@
     const detailsId = "details-" + index;
     button.setAttribute("aria-controls", detailsId);
     button.append(el("span", "time", train.scheduled));
+    button.append(destinationCell(train));
     button.append(platformCell(train));
-    button.append(el("span", "dest", train.destination));
-    button.append(statusLine(train));
+    button.append(el("span", "status", statusText(train)));
+    const note = noteText(train);
+    if (note) button.append(el("span", "note", note));
     button.addEventListener("click", () => {
       if (state.expanded.has(key)) {
         state.expanded.delete(key);
@@ -352,6 +368,28 @@
     renderTube();
   }
 
+  // ---- board clock: the device's own time shown in London time, never the data's ----
+
+  const LONDON_TIME = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/London",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  });
+  let clockTimer = null;
+
+  function stopClock() {
+    clearTimeout(clockTimer);
+    clockTimer = null;
+  }
+
+  function tickClock() {
+    stopClock();
+    $("board-clock").textContent = LONDON_TIME.format(new Date());
+    clockTimer = setTimeout(tickClock, 1000 - (Date.now() % 1000)); // the next whole second
+  }
+
   // ---- scheduling: poll only while visible ----
 
   function stop() {
@@ -369,11 +407,19 @@
   }
 
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) stop();
-    else start();
+    if (document.hidden) {
+      stop();
+      stopClock();
+    } else {
+      tickClock();
+      start();
+    }
   });
   document.addEventListener("DOMContentLoaded", () => {
     $("toggle").addEventListener("click", toggleDirection);
-    if (!document.hidden) start();
+    if (!document.hidden) {
+      tickClock();
+      start();
+    }
   });
 })();
