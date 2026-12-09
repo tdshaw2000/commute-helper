@@ -45,3 +45,5 @@ ignore = ["S101"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S105", "S106", "S108", "S603", "S607"]
+# Runs fixed docker commands on the server (copied from puzzle-trainer).
+"deploy/pull_deploy.py" = ["S603", "S607"]
