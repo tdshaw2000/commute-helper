@@ -1,17 +1,21 @@
-# <project name>
+# Commute Helper
 
-<One or two lines: what this is, and where the spec lives (e.g. `openspec/specs/`).>
+A one-page phone dashboard for the owner's commute: Aylesbury <-> London Marylebone trains from
+Realtime Trains, plus TfL Tube status. FastAPI + Jinja + vanilla JS, deployed with Docker on the
+owner's OCI server. The spec lives in `openspec/specs/` (and, until archived,
+`openspec/changes/add-commute-dashboard/`).
 
 Open PRs as drafts. Once review and CI pass, Claude marks the PR ready and merges it with a
 merge commit (never squash or rebase). The owner is told what shipped but does not merge.
 
 ## Checks
 
-The reviewer runs these before giving a verdict. Replace with this project's real commands
-(keep in step with CI):
+The reviewer runs these before giving a verdict (keep in step with `.github/workflows/ci.yml`):
 
-- lint: `<command>`
-- tests: `<command>`
+- lint: `uv run ruff check . && uv run ruff format --check .`
+- tests: `uv run pytest`
+
+Tests are fully offline (fixtures under `tests/fixtures/`); the cloud sandbox can't reach RTT or TfL.
 
 ## Review loop
 

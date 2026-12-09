@@ -1,0 +1,47 @@
+[project]
+name = "commute-helper"
+version = "0.1.0"
+description = "At-a-glance Aylesbury <-> Marylebone trains and Tube status."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "httpx>=0.28",
+    "jinja2>=3.1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "ruff>=0.8",
+    "playwright>=1.49",
+    "jsonschema>=4.23",
+    "pyyaml>=6.0",
+]
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["commute_helper"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = ["browser: Playwright tests that need a Chromium browser"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+# The review gate is the project template's, kept as shipped.
+extend-exclude = [".claude", ".agents", "openspec"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "ASYNC"]
+ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S105", "S106", "S108", "S603", "S607"]
