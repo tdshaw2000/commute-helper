@@ -44,3 +44,8 @@ def test_secrets_not_in_repr():
     settings = load_settings({"RTT_REFRESH_TOKEN": "rtt-secret", "TFL_APP_KEY": "tfl-secret"})
     assert "rtt-secret" not in repr(settings)
     assert "tfl-secret" not in repr(settings)
+
+
+def test_default_rtt_version_is_the_one_the_server_reported():
+    # /api/info on the owner's server reported this on 2026-12-09 (task 9.9).
+    assert DEFAULT_RTT_API_VERSION == "2026-12-02"
