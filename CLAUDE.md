@@ -21,12 +21,16 @@ Tests are fully offline (fixtures under `tests/fixtures/`); the cloud sandbox ca
 
 Every PR is reviewed by the `reviewer` subagent (.claude/agents/reviewer.md) before it is marked
 ready or merged. A hook (.claude/hooks/review_gate.py) enforces this. It blocks opening a PR
-that isn't a draft. It blocks marking ready or merging until the pushed HEAD commit has a
-passing review. It blocks merges that aren't merge commits of that exact commit, and it blocks
-auto-merge, --admin merges, and merges through gh api. It does not stop direct pushes to main.
+that isn't a draft (`gh pr create` or the REST `POST .../pulls`). It blocks marking ready or
+merging until the pushed HEAD commit has a passing review. Merges, through `gh pr merge`, the
+MCP merge tool or the REST merge, must be merge commits pinned to that exact commit; auto-merge,
+--admin and every other merge route are blocked. It does not stop direct pushes to main.
 
-The reviewer never reviews openspec (or similar spec/proposal) documents. The owner reviews
-those manually.
+**OpenSpec PRs.** PRs that only change OpenSpec documents (explorations, proposals, designs,
+specs, tasks) are never reviewed by the reviewer and never marked ready or merged by an agent.
+Open them as drafts and tell the owner; the owner reviews and merges them. Everything else is
+reviewed and merged by Claude without waiting for the owner. The hook enforces this. A code PR
+that also touches OpenSpec files (such as ticking boxes in tasks.md) follows the code rules.
 
 1. Finish the work, commit, push, and open the PR as a draft.
 2. Run the `reviewer` subagent. Give it the PR number and one line on what the change is for.
@@ -41,13 +45,16 @@ those manually.
    with the choice made, in the PR review body and in the message to the owner.
 6. Wait for CI to be green on the reviewed commit. Don't rely only on GitHub's completion
    notice: check again every 10 to 15 minutes until it's done. Then mark the PR ready and
-   merge it with merge method "merge" and the head pinned to the reviewed commit
-   (`gh pr merge --merge --match-head-commit <sha>`, or the MCP merge tool with expectedHeadSha).
+   merge it with merge method "merge" and the head pinned to the reviewed commit. In a cloud
+   session (no GraphQL): `gh api -X POST repos/{owner}/{repo}/pulls/{n}/ccr/ready_for_review`,
+   then `gh api -X PUT repos/{owner}/{repo}/pulls/{n}/merge -f merge_method=merge -f
+   sha=<reviewed sha>`. Elsewhere `gh pr merge --merge --match-head-commit <sha>`, or the MCP
+   merge tool with expectedHeadSha, work too.
 7. If merging deploys anything, follow that run until it is green before saying anything shipped.
 8. Tell the owner, in plain words, what shipped and any judgment calls taken.
 
 Limits, on purpose: the hook only runs inside Claude Code sessions, so a PR pushed by hand is
-not reviewed. It checks the branch you are on, so mark ready and merge from the PR's own
+not reviewed. Its tests: `python3 -m unittest discover -s .claude/hooks -p 'test_*.py'`. It checks the branch you are on, so mark ready and merge from the PR's own
 branch. It does not check CI; step 6 does. It guards against mistakes, not against an agent
 that edits its state.
 
