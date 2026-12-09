@@ -32,6 +32,8 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run playwright install --with-deps chromium
       - run: uv run pytest
+      - name: Review gate tests
+        run: python3 -m unittest discover -s .claude/hooks -p 'test_*.py'
 
   # Builds the image and starts it, so a broken Dockerfile fails on its branch rather than on
   # the server (where the pull deploy would roll it back).

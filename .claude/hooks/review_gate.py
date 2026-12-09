@@ -248,9 +248,22 @@ def _segments(command):
     return [seg for seg in segments if seg]
 
 
+ENV_WORD = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+PULLS_PATH = re.compile(r"^/?repos/[^/\s$?`]+/[^/\s$?`]+/pulls(/\d+(/[A-Za-z0-9_/]+)?)?/?$")
+
+
+def strip_env(seg):
+    """The simple command without leading VAR=value words or an `env` wrapper."""
+    i = 0
+    while i < len(seg) and (ENV_WORD.match(seg[i]) or (seg[i] == "env" and i == 0)):
+        i += 1
+    return seg[i:]
+
+
 def parse_gh_api(seg):
     """A `gh api` simple command as {path, method, fields, input}, or None if it isn't one or
     the gate can't read it (an unknown flag could change the method or body)."""
+    seg = strip_env(seg)
     if seg[:2] != ["gh", "api"]:
         return None
     call = {"path": None, "method": None, "fields": {}, "input": False}
@@ -304,10 +317,12 @@ def rest_actions(command):
         call = parse_gh_api(seg)
         text = " ".join(seg)
         if call is None:
-            if seg[:2] == ["gh", "api"] and "pulls" in text:
+            if strip_env(seg)[:2] == ["gh", "api"] and "pulls" in text:
                 return None
             continue
         path, method, fields = call["path"], call["method"], call["fields"]
+        if method != "GET" and "pulls" in path and not PULLS_PATH.match(path):
+            return None  # a write to pulls the gate can't place (variable, query string...)
         if REST_MERGE_PATH.match(path):
             if method != "PUT" or call["input"]:
                 actions.append(("api-merge", None))
@@ -383,6 +398,13 @@ def wants(event):
                 return "api-merge", None
             if len(API_MERGE.findall(command)) != 1 or not re.search(r"\bgh\s+api\b", command):
                 return "api-merge", None
+            if (
+                gh_merges(command)
+                or marks_ready(command)
+                or creates_without_draft(command)
+                or any(a not in ("merge", None) for a, _ in rest)
+            ):
+                return "api-merge", None  # nothing else may ride along with the REST merge
             return "merge", merges
         if REST_READY in command:
             return "ready", None
@@ -506,10 +528,10 @@ def gate(event):
             "gate can check it. " + LOOP
         )
     try:
+        check_not_spec_only(event.get("cwd"))  # first: these PRs are never reviewed
         if action == "merge":
             check_merge(event.get("cwd"), detail)
         check_ready(event.get("cwd"))
-        check_not_spec_only(event.get("cwd"))
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         block(f"The review gate failed ({error!r}), so it is blocking to be safe. " + LOOP)
 
