@@ -131,6 +131,11 @@ class RestMerge(GateTest):
             f"gh api -X PUT repos/o/r/pulls/7/merge -f merge_method=merge -f sha={head} -f sha=x": "gh api -X PUT",
             "gh api repos/o/r/merges -f base=main -f head=claude/work": "gh api -X PUT",
             "gh api graphql -f query='mutation { mergePullRequest(input: {}) { clientMutationId } }'": "gh api -X PUT",
+            # A REST merge must not hide another merge route in the same command.
+            self.rest_merge() + "; gh pr merge 8 --squash": "gh api -X PUT",
+            self.rest_merge() + " && gh pr merge 8 --auto": "gh api -X PUT",
+            self.rest_merge() + " && gh pr merge 8 --admin --merge": "gh api -X PUT",
+            self.rest_merge() + " && gh pr ready 8": "gh api -X PUT",
         }
         for command, contains in cases.items():
             with self.subTest(command=command):
@@ -204,6 +209,29 @@ class Ready(GateTest):
         self.repo.verdict()
         self.allowed("gh api -X POST repos/o/r/pulls/7/ccr/ready_for_review")
         self.allowed("gh api -X PATCH repos/o/r/pulls/7 -F draft=false")
+
+    def test_rest_ready_and_create_fail_closed(self):
+        # Unreviewed branch: none of these may get through just because the gate can't
+        # match the path exactly or the command starts with an environment variable.
+        for command in (
+            "gh api -X PATCH repos/o/r/pulls/$N -F draft=false",
+            "gh api -X PATCH 'repos/o/r/pulls/7?x=1' -F draft=false",
+            "GH_REPO=o/r gh api -X PATCH repos/o/r/pulls/7 -F draft=false",
+            "env GH_REPO=o/r gh api -X PATCH repos/o/r/pulls/7 -F draft=false",
+            "gh api repos/$GITHUB_REPOSITORY/pulls -f title=T -f head=h -f base=main",
+            "GH_TOKEN=x gh api repos/o/r/pulls -f title=T -f head=h -f base=main",
+            "gh api -X PATCH repos/o/r/pulls/7 --preview x -F draft=false",
+        ):
+            with self.subTest(command=command):
+                self.blocked(command)
+
+    def test_unreadable_api_call_is_blocked(self):
+        self.repo.verdict()
+        self.blocked("gh api -X PATCH repos/o/r/pulls/7 --preview x -F draft=false", "can't read")
+
+    def test_review_comments_are_allowed(self):
+        self.allowed("gh api -X POST repos/o/r/pulls/7/reviews --input review.json")
+        self.allowed("gh api -X POST repos/o/r/pulls/7/comments -f body=hi")
 
     def test_back_to_draft_always_allowed(self):
         self.allowed("gh api -X POST repos/o/r/pulls/7/ccr/convert_to_draft")
