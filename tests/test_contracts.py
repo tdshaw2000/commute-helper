@@ -110,5 +110,8 @@ def test_fixture_holds_no_credentials(path):
 
 
 def test_credential_check_catches_a_token():
-    planted = '{"token": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJlLXNpZ25hdHVyZQ"}'
-    assert TOKEN_LIKE.findall(planted)
+    for planted in (
+        '{"token": "9f2c4e1ab7d84f0c9e3a5b6d7c8e9f0a1b2c3d4e"}',
+        '{"t": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c2VyIiwiZXhwIjoxNzAwMDAwMDAwfQ.c2lnbmF0dXJl"}',
+    ):
+        assert TOKEN_LIKE.findall(planted)
