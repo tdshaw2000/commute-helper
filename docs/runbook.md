@@ -117,33 +117,55 @@ their Caddy for a few seconds.
    ```
 
    **Take care with the password hash: if Caddy can't read it, Caddy stops and every site on the
-   server goes down.** These commands write the `.env` lines for you, so nothing is pasted by hand
-   (Caddy itself may be down, so the hash is made with a one-off container):
+   server goes down.** So nothing is pasted by hand: these steps write the `.env` lines
+   themselves, refuse to write a bad hash, and check the new config before Caddy restarts.
+   Caddy may be down, so the hash is made with a one-off container.
+
+   First the questions (run this block on its own, since it waits for your typing):
+
+   ```sh
+   read -rp 'User name: ' AUTH_USER
+   read -rsp 'New password: ' PW; echo
+   read -rsp 'Same again: ' PW2; echo
+   [ "$PW" = "$PW2" ] && echo 'match' || echo 'NO MATCH: run this block again'
+   unset PW2
+   ```
+
+   Then, once it said `match`:
 
    ```sh
    cd ~/apps/caddy
-   cp .env .env.bak
-   sed -i '/COMMUTE_/d' .env                          # drop any earlier attempt
-   read -rp 'User name: ' AUTH_USER
-   read -rsp 'New password: ' PW; echo
    HASH=$(docker compose run --rm --no-deps -T --entrypoint caddy caddy hash-password --plaintext "$PW"); unset PW
-   echo "${HASH:0:7} ${#HASH}"                        # must print: $2a$14$ 60; stop if not
-   printf "COMMUTE_SITE_ADDRESS=commute.tds-hub.duckdns.org\nCOMMUTE_BASIC_AUTH_USER=%s\nCOMMUTE_BASIC_AUTH_HASH='%s'\n" "$AUTH_USER" "$HASH" >> .env
+   if [[ $HASH =~ ^\$2a\$14\$[./A-Za-z0-9]{53}$ ]]; then
+     cp .env .env.bak
+     sed -i '/^COMMUTE_/d' .env                        # drop any earlier attempt
+     printf "COMMUTE_SITE_ADDRESS=commute.tds-hub.duckdns.org\nCOMMUTE_BASIC_AUTH_USER=%s\nCOMMUTE_BASIC_AUTH_HASH='%s'\n" "$AUTH_USER" "$HASH" >> .env
+     echo 'written'
+   else
+     echo 'BAD HASH: .env not changed'
+   fi
    unset HASH AUTH_USER
    ```
 
    The hash sits in **single quotes** because it contains `$` signs that Docker Compose would
-   otherwise try to expand.
+   otherwise try to expand. Before restarting anything, check the new settings in a throwaway
+   container (no ports, no downtime):
 
-   Then:
+   ```sh
+   docker compose run --rm --no-deps -T caddy caddy validate --config /etc/caddy/Caddyfile
+   ```
+
+   It must end with `Valid configuration`. If it doesn't, put the old file back with
+   `cp .env.bak .env` and don't restart. Otherwise:
 
    ```sh
    docker compose up -d       # recreates Caddy: a few seconds of downtime for all the apps
    docker compose ps --format '{{.Name}} {{.Status}}'   # Up, not Restarting
-   docker compose exec caddy caddy validate --config /etc/caddy/Caddyfile
    curl -sI https://commute.tds-hub.duckdns.org/ | head -1          # HTTP/2 401
    curl -s https://commute.tds-hub.duckdns.org/healthz              # {"status":"ok",...}
    ```
+
+   If Caddy shows `Restarting`, every site is down: `cp .env.bak .env && docker compose up -d`.
 
    Later changes to only the `Caddyfile` need no recreate: copy it, validate, then
    `docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile`.
@@ -200,8 +222,9 @@ their Caddy for a few seconds.
   never logged.
 - **Change a key or the Tube lines:** edit `/srv/commute-helper/.env`, then
   `cd /srv/commute-helper && docker compose up -d --wait web`.
-- **Change the password:** make a new hash as in step 8, replace `COMMUTE_BASIC_AUTH_HASH` in
-  `~/apps/caddy/.env` (single quotes), then `cd ~/apps/caddy && docker compose up -d`.
+- **Change the password:** run the password part of step 8 again (the two command blocks, the
+  validate, then `up -d` and the checks). It replaces all the `COMMUTE_` lines; never edit the
+  hash in `~/apps/caddy/.env` by hand.
 - **Locked out by the ban:** `sudo fail2ban-client set caddy-auth unbanip <your IP>`.
 - **When a PR changes `deploy/`:** nothing manual, with one exception. `run_deploy.sh` copies
   every file under `/srv/commute-helper` (leaving `.env` and `bad-images` alone) on every
