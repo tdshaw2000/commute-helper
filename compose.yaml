@@ -1,0 +1,13 @@
+# Local run against the real APIs (needs a machine that can reach RTT and TfL):
+#   cp .env.example .env   # fill in RTT_REFRESH_TOKEN (and TFL_APP_KEY)
+#   docker compose up --build
+# then open http://127.0.0.1:8000. The server deploy uses deploy/compose.yaml instead.
+services:
+  web:
+    build: .
+    env_file: .env
+    ports:
+      - "127.0.0.1:8000:8000"
+    read_only: true
+    tmpfs:
+      - /tmp

@@ -9,7 +9,8 @@ permissions:
   contents: read
 
 jobs:
-  # Lint and the offline test suite (fixtures only; no network to RTT or TfL needed).
+  # Lint, the offline test suite (fixtures only; no network to RTT or TfL) and the Playwright
+  # page checks against the fake upstream.
   test:
     runs-on: ubuntu-latest
     steps:
@@ -20,4 +21,31 @@ jobs:
       - run: uv sync --frozen
       - run: uv run ruff check .
       - run: uv run ruff format --check .
+      - run: uv run playwright install --with-deps chromium
       - run: uv run pytest
+
+  # Builds the image and starts it, so a broken Dockerfile fails on its branch rather than on
+  # the server (where the pull deploy would roll it back).
+  image:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t commute-helper:ci .
+      - name: Refuses to start without the RTT token
+        run: |
+          if docker run --rm commute-helper:ci; then
+            echo "expected a non-zero exit without RTT_REFRESH_TOKEN"; exit 1
+          fi
+      - name: Start the image and wait for its health check
+        run: |
+          docker run -d --name smoke --read-only --tmpfs /tmp -e RTT_REFRESH_TOKEN=dummy commute-helper:ci
+          for attempt in $(seq 1 30); do
+            status=$(docker inspect --format '{{.State.Health.Status}}' smoke)
+            echo "health: $status"
+            [ "$status" = healthy ] && break
+            [ "$status" = unhealthy ] && break
+            sleep 2
+          done
+          docker logs smoke
+          [ "$status" = healthy ]
