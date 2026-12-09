@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>Commute</title>
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<main>
+  <section id="trains" class="panel" aria-labelledby="dir-label">
+    <header class="panel-head">
+      <h1 id="dir-label">Trains</h1>
+      <button type="button" id="toggle" class="toggle" disabled
+              aria-describedby="dir-note">Switch</button>
+    </header>
+    <p class="meta"><span id="dir-note"></span> <span id="trains-updated" class="updated"></span></p>
+    <p id="trains-warning" class="warning" hidden>Live data limited: times may be timetable only</p>
+    <p id="trains-message" class="message" role="status">Loading…</p>
+    <ol id="train-list" class="trains"></ol>
+  </section>
+  <section id="tube" class="panel" aria-labelledby="tube-title">
+    <header class="panel-head">
+      <h2 id="tube-title">Tube</h2>
+      <span id="tube-updated" class="updated"></span>
+    </header>
+    <p id="tube-message" class="message" role="status">Loading…</p>
+    <ul id="tube-good" class="good-row"></ul>
+    <ul id="tube-disrupted" class="disrupted"></ul>
+    <p class="attribution"><a href="{{ tfl_open_data }}" rel="noopener noreferrer">Powered by TfL Open Data</a></p>
+  </section>
+</main>
+</body>
+</html>

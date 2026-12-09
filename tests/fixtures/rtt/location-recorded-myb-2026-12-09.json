@@ -1,0 +1,287 @@
+{
+  "systemStatus": {
+    "realtimeNetworkRail": "OK",
+    "rttCore": "OK"
+  },
+  "query": {
+    "location": {
+      "namespace": "gb-nr",
+      "description": "London Marylebone",
+      "shortCodes": [
+        "MYB"
+      ],
+      "longCodes": [
+        "MARYLBN"
+      ]
+    },
+    "timeFrom": "2026-12-09T09:19:07+00:00",
+    "timeTo": "2026-12-09T11:19:07+00:00",
+    "detailed": false,
+    "filterTo": {
+      "namespace": "gb-nr",
+      "description": "Aylesbury",
+      "shortCodes": [
+        "AYS"
+      ],
+      "longCodes": [
+        "AYLSBRY"
+      ]
+    }
+  },
+  "services": [
+    {
+      "temporalData": {
+        "departure": {
+          "scheduleInternal": "2026-12-09T09:27:00",
+          "scheduleAdvertised": "2026-12-09T09:27:00",
+          "realtimeForecast": "2026-12-09T09:27:00",
+          "isCancelled": false
+        },
+        "scheduledCallType": "ADVERTISED_PICK_UP",
+        "realtimeCallType": "ADVERTISED_PICK_UP",
+        "displayAs": "CALL",
+        "isInterpolated": false,
+        "status": "AT_PLATFORM"
+      },
+      "locationMetadata": {
+        "platform": {
+          "planned": "5",
+          "actual": "5"
+        },
+        "numberOfVehicles": 4,
+        "allocationIndex": 0
+      },
+      "scheduleMetadata": {
+        "uniqueIdentity": "gb-nr:L37906:2026-12-09",
+        "namespace": "gb-nr",
+        "identity": "L37906",
+        "departureDate": "2026-12-09",
+        "operator": {
+          "code": "CH",
+          "name": "Chiltern Railways"
+        },
+        "modeType": "TRAIN",
+        "inPassengerService": true,
+        "trainReportingIdentity": "2B18"
+      },
+      "origin": [
+        {
+          "location": {
+            "description": "London Marylebone",
+            "longCodes": [
+              "MARYLBN"
+            ]
+          },
+          "temporalData": {
+            "scheduleInternal": "2026-12-09T09:27:00",
+            "scheduleAdvertised": "2026-12-09T09:27:00"
+          }
+        }
+      ],
+      "destination": [
+        {
+          "location": {
+            "description": "Aylesbury",
+            "longCodes": [
+              "AYLSBRY"
+            ]
+          },
+          "temporalData": {
+            "scheduleInternal": "2026-12-09T10:26:00",
+            "scheduleAdvertised": "2026-12-09T10:26:00"
+          }
+        }
+      ]
+    },
+    {
+      "temporalData": {
+        "departure": {
+          "scheduleInternal": "2026-12-09T09:56:00",
+          "scheduleAdvertised": "2026-12-09T09:56:00",
+          "realtimeForecast": "2026-12-09T09:56:00",
+          "isCancelled": false
+        },
+        "scheduledCallType": "ADVERTISED_PICK_UP",
+        "realtimeCallType": "ADVERTISED_PICK_UP",
+        "displayAs": "CALL",
+        "isInterpolated": false,
+        "status": "AT_PLATFORM"
+      },
+      "locationMetadata": {
+        "platform": {
+          "planned": "1",
+          "actual": "1"
+        },
+        "numberOfVehicles": 3,
+        "allocationIndex": 0
+      },
+      "scheduleMetadata": {
+        "uniqueIdentity": "gb-nr:C29968:2026-12-09",
+        "namespace": "gb-nr",
+        "identity": "C29968",
+        "departureDate": "2026-12-09",
+        "operator": {
+          "code": "CH",
+          "name": "Chiltern Railways"
+        },
+        "modeType": "TRAIN",
+        "inPassengerService": true,
+        "trainReportingIdentity": "2V20"
+      },
+      "origin": [
+        {
+          "location": {
+            "description": "London Marylebone",
+            "longCodes": [
+              "MARYLBN"
+            ]
+          },
+          "temporalData": {
+            "scheduleInternal": "2026-12-09T09:56:00",
+            "scheduleAdvertised": "2026-12-09T09:56:00"
+          }
+        }
+      ],
+      "destination": [
+        {
+          "location": {
+            "description": "Aylesbury Vale Parkway",
+            "longCodes": [
+              "AYLSPWY"
+            ]
+          },
+          "temporalData": {
+            "scheduleInternal": "2026-12-09T11:02:00",
+            "scheduleAdvertised": "2026-12-09T11:03:00"
+          }
+        }
+      ]
+    },
+    {
+      "temporalData": {
+        "departure": {
+          "scheduleInternal": "2026-12-09T10:27:00",
+          "scheduleAdvertised": "2026-12-09T10:27:00",
+          "realtimeForecast": "2026-12-09T10:27:00",
+          "isCancelled": false
+        },
+        "scheduledCallType": "ADVERTISED_PICK_UP",
+        "realtimeCallType": "ADVERTISED_PICK_UP",
+        "displayAs": "CALL",
+        "isInterpolated": false
+      },
+      "locationMetadata": {
+        "platform": {
+          "planned": "4",
+          "forecast": "4"
+        },
+        "numberOfVehicles": 4,
+        "allocationIndex": 0
+      },
+      "scheduleMetadata": {
+        "uniqueIdentity": "gb-nr:L37913:2026-12-09",
+        "namespace": "gb-nr",
+        "identity": "L37913",
+        "departureDate": "2026-12-09",
+        "operator": {
+          "code": "CH",
+          "name": "Chiltern Railways"
+        },
+        "modeType": "TRAIN",
+        "inPassengerService": true,
+        "trainReportingIdentity": "2B22"
+      },
+      "origin": [
+        {
+          "location": {
+            "description": "London Marylebone",
+            "longCodes": [
+              "MARYLBN"
+            ]
+          },
+          "temporalData": {
+            "scheduleInternal": "2026-12-09T10:27:00",
+            "scheduleAdvertised": "2026-12-09T10:27:00"
+          }
+        }
+      ],
+      "destination": [
+        {
+          "location": {
+            "description": "Aylesbury",
+            "longCodes": [
+              "AYLSBRY"
+            ]
+          },
+          "temporalData": {
+            "scheduleInternal": "2026-12-09T11:26:00",
+            "scheduleAdvertised": "2026-12-09T11:26:00"
+          }
+        }
+      ]
+    },
+    {
+      "temporalData": {
+        "departure": {
+          "scheduleInternal": "2026-12-09T10:57:00",
+          "scheduleAdvertised": "2026-12-09T10:57:00",
+          "realtimeForecast": "2026-12-09T10:57:00",
+          "isCancelled": false
+        },
+        "scheduledCallType": "ADVERTISED_PICK_UP",
+        "realtimeCallType": "ADVERTISED_PICK_UP",
+        "displayAs": "CALL",
+        "isInterpolated": false
+      },
+      "locationMetadata": {
+        "platform": {
+          "planned": "5",
+          "forecast": "5"
+        },
+        "numberOfVehicles": 3,
+        "allocationIndex": 0
+      },
+      "scheduleMetadata": {
+        "uniqueIdentity": "gb-nr:C29966:2026-12-09",
+        "namespace": "gb-nr",
+        "identity": "C29966",
+        "departureDate": "2026-12-09",
+        "operator": {
+          "code": "CH",
+          "name": "Chiltern Railways"
+        },
+        "modeType": "TRAIN",
+        "inPassengerService": true,
+        "trainReportingIdentity": "2V25"
+      },
+      "origin": [
+        {
+          "location": {
+            "description": "London Marylebone",
+            "longCodes": [
+              "MARYLBN"
+            ]
+          },
+          "temporalData": {
+            "scheduleInternal": "2026-12-09T10:57:00",
+            "scheduleAdvertised": "2026-12-09T10:57:00"
+          }
+        }
+      ],
+      "destination": [
+        {
+          "location": {
+            "description": "Aylesbury Vale Parkway",
+            "longCodes": [
+              "AYLSPWY"
+            ]
+          },
+          "temporalData": {
+            "scheduleInternal": "2026-12-09T12:02:00",
+            "scheduleAdvertised": "2026-12-09T12:03:00"
+          }
+        }
+      ]
+    }
+  ]
+}

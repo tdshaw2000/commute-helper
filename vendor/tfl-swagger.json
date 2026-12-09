@@ -1,0 +1,148 @@
+{
+  "swagger": "2.0",
+  "info": {"version": "v1", "title": "Transport for London Unified API"},
+  "host": "api.tfl.gov.uk",
+  "x-vendored-subset": "Only the two paths this app uses and the definitions they reference. DisruptedRoute and StopPoint (only reachable through Disruption.affectedRoutes/affectedStops, which the app never reads) are reduced to plain objects. See vendor/README.md.",
+  "paths": {
+    "/Line/Mode/{modes}/Status": {
+      "get": {
+        "tags": ["Line"],
+        "summary": "Gets the line status of for all lines for the given modes",
+        "operationId": "Line_StatusByMode",
+        "consumes": [],
+        "produces": ["application/json", "text/json", "application/xml", "text/xml"],
+        "parameters": [
+          {"name": "modes", "in": "path", "description": "A comma-separated list of modes to filter by. e.g. tube,dlr", "required": true, "type": "array", "items": {"type": "string"}},
+          {"name": "detail", "in": "query", "description": "Include details of the disruptions that are causing the line status including the affected stops and routes", "required": false, "type": "boolean"},
+          {"name": "severityLevel", "in": "query", "description": "If specified, ensures that only those line status(es) are returned within the lines that have disruptions with the matching severity level.", "required": false, "type": "string"}
+        ],
+        "responses": {
+          "200": {"description": "OK", "schema": {"type": "array", "items": {"$ref": "#/definitions/Tfl.Api.Presentation.Entities.Line"}}}
+        },
+        "deprecated": false
+      }
+    },
+    "/Line/Meta/Severity": {
+      "get": {
+        "tags": ["Line"],
+        "summary": "Gets a list of valid severity codes",
+        "operationId": "Line_MetaSeverity",
+        "consumes": [],
+        "produces": ["application/json", "text/json", "application/xml", "text/xml"],
+        "responses": {
+          "200": {"description": "OK", "schema": {"type": "array", "items": {"$ref": "#/definitions/Tfl.Api.Presentation.Entities.StatusSeverity"}}}
+        },
+        "deprecated": false
+      }
+    }
+  },
+  "definitions": {
+    "Tfl.Api.Presentation.Entities.Crowding": {
+      "type": "object",
+      "properties": {
+        "passengerFlows": {"description": "Busiest times at a station (static information)", "type": "array", "items": {"$ref": "#/definitions/Tfl.Api.Presentation.Entities.PassengerFlow"}},
+        "trainLoadings": {"description": "Train Loading on a scale 1-6, 1 being \"Very quiet\" and 6 being \"Exceptionally busy\" (static information)", "type": "array", "items": {"$ref": "#/definitions/Tfl.Api.Presentation.Entities.TrainLoading"}}
+      }
+    },
+    "Tfl.Api.Presentation.Entities.DisruptedRoute": {"description": "Reduced to a plain object in this vendored subset.", "type": "object"},
+    "Tfl.Api.Presentation.Entities.Disruption": {
+      "description": "Represents a disruption to a route within the transport network.",
+      "type": "object",
+      "properties": {
+        "category": {"description": "Gets or sets the category of this dispruption.", "enum": ["Undefined", "RealTime", "PlannedWork", "Information", "Event", "Crowding", "StatusAlert"], "type": "string"},
+        "type": {"description": "Gets or sets the disruption type of this dispruption.", "type": "string"},
+        "categoryDescription": {"description": "Gets or sets the description of the category.", "type": "string"},
+        "description": {"description": "Gets or sets the description of this disruption.", "type": "string"},
+        "summary": {"description": "Gets or sets the summary of this disruption.", "type": "string"},
+        "additionalInfo": {"description": "Gets or sets the additionaInfo of this disruption.", "type": "string"},
+        "created": {"format": "date-time", "description": "Gets or sets the date/time when this disruption was created.", "type": "string"},
+        "lastUpdate": {"format": "date-time", "description": "Gets or sets the date/time when this disruption was last updated.", "type": "string"},
+        "affectedRoutes": {"description": "Gets or sets the routes affected by this disruption", "type": "array", "items": {"$ref": "#/definitions/Tfl.Api.Presentation.Entities.DisruptedRoute"}},
+        "affectedStops": {"description": "Gets or sets the stops affected by this disruption", "type": "array", "items": {"$ref": "#/definitions/Tfl.Api.Presentation.Entities.StopPoint"}},
+        "closureText": {"description": "Text describing the closure type", "type": "string"}
+      }
+    },
+    "Tfl.Api.Presentation.Entities.Line": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string"},
+        "name": {"type": "string"},
+        "modeName": {"type": "string"},
+        "disruptions": {"type": "array", "items": {"$ref": "#/definitions/Tfl.Api.Presentation.Entities.Disruption"}},
+        "created": {"format": "date-time", "type": "string"},
+        "modified": {"format": "date-time", "type": "string"},
+        "lineStatuses": {"type": "array", "items": {"$ref": "#/definitions/Tfl.Api.Presentation.Entities.LineStatus"}},
+        "routeSections": {"type": "array", "items": {"$ref": "#/definitions/Tfl.Api.Presentation.Entities.MatchedRoute"}},
+        "serviceTypes": {"type": "array", "items": {"$ref": "#/definitions/Tfl.Api.Presentation.Entities.LineServiceTypeInfo"}},
+        "crowding": {"$ref": "#/definitions/Tfl.Api.Presentation.Entities.Crowding"}
+      }
+    },
+    "Tfl.Api.Presentation.Entities.LineServiceTypeInfo": {
+      "type": "object",
+      "properties": {"name": {"type": "string"}, "uri": {"type": "string"}}
+    },
+    "Tfl.Api.Presentation.Entities.LineStatus": {
+      "type": "object",
+      "properties": {
+        "id": {"format": "int32", "type": "integer"},
+        "lineId": {"type": "string"},
+        "statusSeverity": {"format": "int32", "type": "integer"},
+        "statusSeverityDescription": {"type": "string"},
+        "reason": {"type": "string"},
+        "created": {"format": "date-time", "type": "string"},
+        "modified": {"format": "date-time", "type": "string"},
+        "validityPeriods": {"type": "array", "items": {"$ref": "#/definitions/Tfl.Api.Presentation.Entities.ValidityPeriod"}},
+        "disruption": {"$ref": "#/definitions/Tfl.Api.Presentation.Entities.Disruption"}
+      }
+    },
+    "Tfl.Api.Presentation.Entities.MatchedRoute": {
+      "description": "Description of a Route used in Route search results.",
+      "type": "object",
+      "properties": {
+        "routeCode": {"description": "The route code", "type": "string"},
+        "name": {"description": "Name such as \"72\"", "type": "string"},
+        "direction": {"description": "Inbound or Outbound", "type": "string"},
+        "originationName": {"description": "The name of the Origin StopPoint", "type": "string"},
+        "destinationName": {"description": "The name of the Destination StopPoint", "type": "string"},
+        "originator": {"description": "The Id (NaPTAN code) of the Origin StopPoint", "type": "string"},
+        "destination": {"description": "The Id (NaPTAN code) or the Destination StopPoint", "type": "string"},
+        "serviceType": {"description": "Regular or Night", "type": "string"},
+        "validTo": {"format": "date-time", "description": "The DateTime that the Service containing this Route is valid until.", "type": "string"},
+        "validFrom": {"format": "date-time", "description": "The DateTime that the Service containing this Route is valid from.", "type": "string"}
+      }
+    },
+    "Tfl.Api.Presentation.Entities.PassengerFlow": {
+      "type": "object",
+      "properties": {
+        "timeSlice": {"description": "Time in 24hr format with 15 minute intervals e.g. 0500-0515, 0515-0530 etc.", "type": "string"},
+        "value": {"format": "int32", "description": "Count of passenger flow towards a platform", "type": "integer"}
+      }
+    },
+    "Tfl.Api.Presentation.Entities.StatusSeverity": {
+      "type": "object",
+      "properties": {"modeName": {"type": "string"}, "severityLevel": {"format": "int32", "type": "integer"}, "description": {"type": "string"}}
+    },
+    "Tfl.Api.Presentation.Entities.StopPoint": {"description": "Reduced to a plain object in this vendored subset.", "type": "object"},
+    "Tfl.Api.Presentation.Entities.TrainLoading": {
+      "type": "object",
+      "properties": {
+        "line": {"description": "The Line Name e.g. \"Victoria\"", "type": "string"},
+        "lineDirection": {"description": "Direction of the Line e.g. NB, SB, WB etc.", "type": "string"},
+        "platformDirection": {"description": "Direction displayed on the platform e.g. NB, SB, WB etc.", "type": "string"},
+        "direction": {"description": "Direction in regards to Journey Planner i.e. inbound or outbound", "type": "string"},
+        "naptanTo": {"description": "Naptan of the adjacent station", "type": "string"},
+        "timeSlice": {"description": "Time in 24hr format with 15 minute intervals e.g. 0500-0515, 0515-0530 etc.", "type": "string"},
+        "value": {"format": "int32", "description": "Scale between 1-6, 1 = Very quiet, 2 = Quiet, 3 = Fairly busy, 4 = Busy, 5 = Very busy, 6 = Exceptionally busy", "type": "integer"}
+      }
+    },
+    "Tfl.Api.Presentation.Entities.ValidityPeriod": {
+      "description": "Represents a period for which a planned works is valid.",
+      "type": "object",
+      "properties": {
+        "fromDate": {"format": "date-time", "description": "Gets or sets the start date.", "type": "string"},
+        "toDate": {"format": "date-time", "description": "Gets or sets the end date.", "type": "string"},
+        "isNow": {"description": "If true is a realtime status rather than planned or info", "type": "boolean"}
+      }
+    }
+  }
+}

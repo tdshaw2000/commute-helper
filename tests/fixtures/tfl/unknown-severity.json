@@ -1,0 +1,171 @@
+[
+ {
+  "$type": "Tfl.Api.Presentation.Entities.Line, Tfl.Api.Presentation.Entities",
+  "id": "hammersmith-city",
+  "name": "Hammersmith & City",
+  "modeName": "tube",
+  "disruptions": [],
+  "created": "2026-12-02T11:19:57.767Z",
+  "modified": "2026-12-02T11:19:57.767Z",
+  "lineStatuses": [
+   {
+    "$type": "Tfl.Api.Presentation.Entities.LineStatus, Tfl.Api.Presentation.Entities",
+    "id": 0,
+    "statusSeverity": 10,
+    "statusSeverityDescription": "Good Service",
+    "created": "0001-01-01T00:00:00",
+    "validityPeriods": []
+   }
+  ],
+  "routeSections": [],
+  "serviceTypes": [
+   {
+    "$type": "Tfl.Api.Presentation.Entities.LineServiceTypeInfo, Tfl.Api.Presentation.Entities",
+    "name": "Regular",
+    "uri": "/Line/Route?ids=Hammersmith & City&serviceTypes=Regular"
+   }
+  ],
+  "crowding": {
+   "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+  }
+ },
+ {
+  "$type": "Tfl.Api.Presentation.Entities.Line, Tfl.Api.Presentation.Entities",
+  "id": "circle",
+  "name": "Circle",
+  "modeName": "tube",
+  "disruptions": [],
+  "created": "2026-12-02T11:19:57.767Z",
+  "modified": "2026-12-02T11:19:57.767Z",
+  "lineStatuses": [
+   {
+    "$type": "Tfl.Api.Presentation.Entities.LineStatus, Tfl.Api.Presentation.Entities",
+    "id": 0,
+    "statusSeverity": 10,
+    "statusSeverityDescription": "Good Service",
+    "created": "0001-01-01T00:00:00",
+    "validityPeriods": []
+   }
+  ],
+  "routeSections": [],
+  "serviceTypes": [
+   {
+    "$type": "Tfl.Api.Presentation.Entities.LineServiceTypeInfo, Tfl.Api.Presentation.Entities",
+    "name": "Regular",
+    "uri": "/Line/Route?ids=Circle&serviceTypes=Regular"
+   }
+  ],
+  "crowding": {
+   "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+  }
+ },
+ {
+  "$type": "Tfl.Api.Presentation.Entities.Line, Tfl.Api.Presentation.Entities",
+  "id": "metropolitan",
+  "name": "Metropolitan",
+  "modeName": "tube",
+  "disruptions": [],
+  "created": "2026-12-02T11:19:57.75Z",
+  "modified": "2026-12-02T11:19:57.75Z",
+  "lineStatuses": [
+   {
+    "$type": "Tfl.Api.Presentation.Entities.LineStatus, Tfl.Api.Presentation.Entities",
+    "id": 0,
+    "statusSeverity": 10,
+    "statusSeverityDescription": "Good Service",
+    "created": "0001-01-01T00:00:00",
+    "validityPeriods": []
+   }
+  ],
+  "routeSections": [],
+  "serviceTypes": [
+   {
+    "$type": "Tfl.Api.Presentation.Entities.LineServiceTypeInfo, Tfl.Api.Presentation.Entities",
+    "name": "Regular",
+    "uri": "/Line/Route?ids=Metropolitan&serviceTypes=Regular"
+   }
+  ],
+  "crowding": {
+   "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+  }
+ },
+ {
+  "$type": "Tfl.Api.Presentation.Entities.Line, Tfl.Api.Presentation.Entities",
+  "id": "central",
+  "name": "Central",
+  "modeName": "tube",
+  "disruptions": [],
+  "created": "2026-12-02T11:19:57.75Z",
+  "modified": "2026-12-02T11:19:57.75Z",
+  "lineStatuses": [
+   {
+    "$type": "Tfl.Api.Presentation.Entities.LineStatus, Tfl.Api.Presentation.Entities",
+    "id": 0,
+    "lineId": "central",
+    "statusSeverity": 42,
+    "statusSeverityDescription": "Something New",
+    "reason": "Central Line: A status TfL has not used before.",
+    "created": "0001-01-01T00:00:00",
+    "validityPeriods": [],
+    "disruption": {
+     "category": "RealTime",
+     "categoryDescription": "RealTime",
+     "description": "Central Line: A status TfL has not used before.",
+     "affectedRoutes": [],
+     "affectedStops": []
+    }
+   }
+  ],
+  "routeSections": [],
+  "serviceTypes": [
+   {
+    "$type": "Tfl.Api.Presentation.Entities.LineServiceTypeInfo, Tfl.Api.Presentation.Entities",
+    "name": "Regular",
+    "uri": "/Line/Route?ids=Central&serviceTypes=Regular"
+   },
+   {
+    "$type": "Tfl.Api.Presentation.Entities.LineServiceTypeInfo, Tfl.Api.Presentation.Entities",
+    "name": "Night",
+    "uri": "/Line/Route?ids=Central&serviceTypes=Night"
+   }
+  ],
+  "crowding": {
+   "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+  }
+ },
+ {
+  "$type": "Tfl.Api.Presentation.Entities.Line, Tfl.Api.Presentation.Entities",
+  "id": "jubilee",
+  "name": "Jubilee",
+  "modeName": "tube",
+  "disruptions": [],
+  "created": "2026-12-02T11:19:57.75Z",
+  "modified": "2026-12-02T11:19:57.75Z",
+  "lineStatuses": [
+   {
+    "$type": "Tfl.Api.Presentation.Entities.LineStatus, Tfl.Api.Presentation.Entities",
+    "id": 0,
+    "statusSeverity": 10,
+    "statusSeverityDescription": "Good Service",
+    "created": "0001-01-01T00:00:00",
+    "validityPeriods": []
+   }
+  ],
+  "routeSections": [],
+  "serviceTypes": [
+   {
+    "$type": "Tfl.Api.Presentation.Entities.LineServiceTypeInfo, Tfl.Api.Presentation.Entities",
+    "name": "Regular",
+    "uri": "/Line/Route?ids=Jubilee&serviceTypes=Regular"
+   },
+   {
+    "$type": "Tfl.Api.Presentation.Entities.LineServiceTypeInfo, Tfl.Api.Presentation.Entities",
+    "name": "Night",
+    "uri": "/Line/Route?ids=Jubilee&serviceTypes=Night"
+   }
+  ],
+  "crowding": {
+   "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+  }
+ }
+]

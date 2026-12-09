@@ -1,0 +1,542 @@
+{
+ "systemStatus": {
+  "realtimeNetworkRail": "OK",
+  "rttCore": "OK"
+ },
+ "query": {
+  "location": {
+   "namespace": "gb-nr",
+   "description": "Aylesbury",
+   "shortCodes": [
+    "AYS"
+   ],
+   "longCodes": [
+    "AYLSBRY"
+   ]
+  },
+  "timeFrom": "2026-12-09T08:05:00+00:00",
+  "timeTo": "2026-12-09T10:05:00+00:00"
+ },
+ "services": [
+  {
+   "scheduleMetadata": {
+    "uniqueIdentity": "gb-nr:C10000:2026-12-09",
+    "namespace": "gb-nr",
+    "identity": "C10000",
+    "departureDate": "2026-12-09",
+    "operator": {
+     "code": "CH",
+     "name": "Chiltern Railways"
+    },
+    "modeType": "TRAIN",
+    "inPassengerService": true,
+    "trainReportingIdentity": "1H00"
+   },
+   "temporalData": {
+    "departure": {
+     "scheduleAdvertised": "2026-12-09T08:44:00",
+     "realtimeForecast": "2026-12-09T08:44:00"
+    },
+    "scheduledCallType": "ADVERTISED_OPEN",
+    "realtimeCallType": "ADVERTISED_OPEN",
+    "displayAs": "CALL",
+    "isInterpolated": false
+   },
+   "locationMetadata": {
+    "platform": {
+     "planned": "3",
+     "forecast": "3"
+    }
+   },
+   "origin": [
+    {
+     "location": {
+      "namespace": "gb-nr",
+      "description": "Aylesbury",
+      "shortCodes": [
+       "AYS"
+      ],
+      "longCodes": [
+       "AYLSBRY"
+      ]
+     },
+     "temporalData": {
+      "scheduleAdvertised": "2026-12-09T08:44:00"
+     }
+    }
+   ],
+   "destination": [
+    {
+     "location": {
+      "namespace": "gb-nr",
+      "description": "London Marylebone",
+      "shortCodes": [
+       "MYB"
+      ],
+      "longCodes": [
+       "MARYLBN"
+      ]
+     },
+     "temporalData": {
+      "scheduleAdvertised": "2026-12-09T23:59:00"
+     }
+    }
+   ]
+  },
+  {
+   "scheduleMetadata": {
+    "uniqueIdentity": "gb-nr:C10001:2026-12-09",
+    "namespace": "gb-nr",
+    "identity": "C10001",
+    "departureDate": "2026-12-09",
+    "operator": {
+     "code": "CH",
+     "name": "Chiltern Railways"
+    },
+    "modeType": "TRAIN",
+    "inPassengerService": true,
+    "trainReportingIdentity": "1H01"
+   },
+   "temporalData": {
+    "departure": {
+     "scheduleAdvertised": "2026-12-09T08:14:00",
+     "realtimeForecast": "2026-12-09T08:14:00"
+    },
+    "scheduledCallType": "ADVERTISED_OPEN",
+    "realtimeCallType": "ADVERTISED_OPEN",
+    "displayAs": "CALL",
+    "isInterpolated": false
+   },
+   "locationMetadata": {
+    "platform": {
+     "planned": "3",
+     "forecast": "3"
+    }
+   },
+   "origin": [
+    {
+     "location": {
+      "namespace": "gb-nr",
+      "description": "Aylesbury",
+      "shortCodes": [
+       "AYS"
+      ],
+      "longCodes": [
+       "AYLSBRY"
+      ]
+     },
+     "temporalData": {
+      "scheduleAdvertised": "2026-12-09T08:14:00"
+     }
+    }
+   ],
+   "destination": [
+    {
+     "location": {
+      "namespace": "gb-nr",
+      "description": "London Marylebone",
+      "shortCodes": [
+       "MYB"
+      ],
+      "longCodes": [
+       "MARYLBN"
+      ]
+     },
+     "temporalData": {
+      "scheduleAdvertised": "2026-12-09T23:59:00"
+     }
+    }
+   ]
+  },
+  {
+   "scheduleMetadata": {
+    "uniqueIdentity": "gb-nr:C10002:2026-12-09",
+    "namespace": "gb-nr",
+    "identity": "C10002",
+    "departureDate": "2026-12-09",
+    "operator": {
+     "code": "CH",
+     "name": "Chiltern Railways"
+    },
+    "modeType": "TRAIN",
+    "inPassengerService": true,
+    "trainReportingIdentity": "1H02"
+   },
+   "temporalData": {
+    "departure": {
+     "scheduleAdvertised": "2026-12-09T08:29:00",
+     "realtimeForecast": "2026-12-09T08:29:00"
+    },
+    "scheduledCallType": "ADVERTISED_OPEN",
+    "realtimeCallType": "ADVERTISED_OPEN",
+    "displayAs": "CALL",
+    "isInterpolated": false
+   },
+   "locationMetadata": {
+    "platform": {
+     "planned": "3",
+     "forecast": "3"
+    }
+   },
+   "origin": [
+    {
+     "location": {
+      "namespace": "gb-nr",
+      "description": "Aylesbury",
+      "shortCodes": [
+       "AYS"
+      ],
+      "longCodes": [
+       "AYLSBRY"
+      ]
+     },
+     "temporalData": {
+      "scheduleAdvertised": "2026-12-09T08:29:00"
+     }
+    }
+   ],
+   "destination": [
+    {
+     "location": {
+      "namespace": "gb-nr",
+      "description": "London Marylebone",
+      "shortCodes": [
+       "MYB"
+      ],
+      "longCodes": [
+       "MARYLBN"
+      ]
+     },
+     "temporalData": {
+      "scheduleAdvertised": "2026-12-09T23:59:00"
+     }
+    }
+   ]
+  },
+  {
+   "scheduleMetadata": {
+    "uniqueIdentity": "gb-nr:C10003:2026-12-09",
+    "namespace": "gb-nr",
+    "identity": "C10003",
+    "departureDate": "2026-12-09",
+    "operator": {
+     "code": "CH",
+     "name": "Chiltern Railways"
+    },
+    "modeType": "TRAIN",
+    "inPassengerService": true,
+    "trainReportingIdentity": "1H03"
+   },
+   "temporalData": {
+    "departure": {
+     "scheduleAdvertised": "2026-12-09T09:14:00",
+     "realtimeForecast": "2026-12-09T09:14:00"
+    },
+    "scheduledCallType": "ADVERTISED_OPEN",
+    "realtimeCallType": "ADVERTISED_OPEN",
+    "displayAs": "CALL",
+    "isInterpolated": false
+   },
+   "locationMetadata": {
+    "platform": {
+     "planned": "3",
+     "forecast": "3"
+    }
+   },
+   "origin": [
+    {
+     "location": {
+      "namespace": "gb-nr",
+      "description": "Aylesbury",
+      "shortCodes": [
+       "AYS"
+      ],
+      "longCodes": [
+       "AYLSBRY"
+      ]
+     },
+     "temporalData": {
+      "scheduleAdvertised": "2026-12-09T09:14:00"
+     }
+    }
+   ],
+   "destination": [
+    {
+     "location": {
+      "namespace": "gb-nr",
+      "description": "London Marylebone",
+      "shortCodes": [
+       "MYB"
+      ],
+      "longCodes": [
+       "MARYLBN"
+      ]
+     },
+     "temporalData": {
+      "scheduleAdvertised": "2026-12-09T23:59:00"
+     }
+    }
+   ]
+  },
+  {
+   "scheduleMetadata": {
+    "uniqueIdentity": "gb-nr:C10004:2026-12-09",
+    "namespace": "gb-nr",
+    "identity": "C10004",
+    "departureDate": "2026-12-09",
+    "operator": {
+     "code": "CH",
+     "name": "Chiltern Railways"
+    },
+    "modeType": "TRAIN",
+    "inPassengerService": true,
+    "trainReportingIdentity": "1H04"
+   },
+   "temporalData": {
+    "departure": {
+     "scheduleAdvertised": "2026-12-09T08:59:00",
+     "realtimeForecast": "2026-12-09T08:59:00"
+    },
+    "scheduledCallType": "ADVERTISED_OPEN",
+    "realtimeCallType": "ADVERTISED_OPEN",
+    "displayAs": "CALL",
+    "isInterpolated": false
+   },
+   "locationMetadata": {
+    "platform": {
+     "planned": "3",
+     "forecast": "3"
+    }
+   },
+   "origin": [
+    {
+     "location": {
+      "namespace": "gb-nr",
+      "description": "Aylesbury",
+      "shortCodes": [
+       "AYS"
+      ],
+      "longCodes": [
+       "AYLSBRY"
+      ]
+     },
+     "temporalData": {
+      "scheduleAdvertised": "2026-12-09T08:59:00"
+     }
+    }
+   ],
+   "destination": [
+    {
+     "location": {
+      "namespace": "gb-nr",
+      "description": "London Marylebone",
+      "shortCodes": [
+       "MYB"
+      ],
+      "longCodes": [
+       "MARYLBN"
+      ]
+     },
+     "temporalData": {
+      "scheduleAdvertised": "2026-12-09T23:59:00"
+     }
+    }
+   ]
+  },
+  {
+   "scheduleMetadata": {
+    "uniqueIdentity": "gb-nr:C10005:2026-12-09",
+    "namespace": "gb-nr",
+    "identity": "C10005",
+    "departureDate": "2026-12-09",
+    "operator": {
+     "code": "CH",
+     "name": "Chiltern Railways"
+    },
+    "modeType": "TRAIN",
+    "inPassengerService": true,
+    "trainReportingIdentity": "1H05"
+   },
+   "temporalData": {
+    "departure": {
+     "scheduleAdvertised": "2026-12-09T09:29:00",
+     "realtimeForecast": "2026-12-09T09:29:00"
+    },
+    "scheduledCallType": "ADVERTISED_OPEN",
+    "realtimeCallType": "ADVERTISED_OPEN",
+    "displayAs": "CALL",
+    "isInterpolated": false
+   },
+   "locationMetadata": {
+    "platform": {
+     "planned": "3",
+     "forecast": "3"
+    }
+   },
+   "origin": [
+    {
+     "location": {
+      "namespace": "gb-nr",
+      "description": "Aylesbury",
+      "shortCodes": [
+       "AYS"
+      ],
+      "longCodes": [
+       "AYLSBRY"
+      ]
+     },
+     "temporalData": {
+      "scheduleAdvertised": "2026-12-09T09:29:00"
+     }
+    }
+   ],
+   "destination": [
+    {
+     "location": {
+      "namespace": "gb-nr",
+      "description": "London Marylebone",
+      "shortCodes": [
+       "MYB"
+      ],
+      "longCodes": [
+       "MARYLBN"
+      ]
+     },
+     "temporalData": {
+      "scheduleAdvertised": "2026-12-09T23:59:00"
+     }
+    }
+   ]
+  },
+  {
+   "scheduleMetadata": {
+    "uniqueIdentity": "gb-nr:C10006:2026-12-09",
+    "namespace": "gb-nr",
+    "identity": "C10006",
+    "departureDate": "2026-12-09",
+    "operator": {
+     "code": "CH",
+     "name": "Chiltern Railways"
+    },
+    "modeType": "TRAIN",
+    "inPassengerService": true,
+    "trainReportingIdentity": "1H06"
+   },
+   "temporalData": {
+    "departure": {
+     "scheduleAdvertised": "2026-12-09T09:44:00",
+     "realtimeForecast": "2026-12-09T09:44:00"
+    },
+    "scheduledCallType": "ADVERTISED_OPEN",
+    "realtimeCallType": "ADVERTISED_OPEN",
+    "displayAs": "CALL",
+    "isInterpolated": false
+   },
+   "locationMetadata": {
+    "platform": {
+     "planned": "3",
+     "forecast": "3"
+    }
+   },
+   "origin": [
+    {
+     "location": {
+      "namespace": "gb-nr",
+      "description": "Aylesbury",
+      "shortCodes": [
+       "AYS"
+      ],
+      "longCodes": [
+       "AYLSBRY"
+      ]
+     },
+     "temporalData": {
+      "scheduleAdvertised": "2026-12-09T09:44:00"
+     }
+    }
+   ],
+   "destination": [
+    {
+     "location": {
+      "namespace": "gb-nr",
+      "description": "London Marylebone",
+      "shortCodes": [
+       "MYB"
+      ],
+      "longCodes": [
+       "MARYLBN"
+      ]
+     },
+     "temporalData": {
+      "scheduleAdvertised": "2026-12-09T23:59:00"
+     }
+    }
+   ]
+  },
+  {
+   "scheduleMetadata": {
+    "uniqueIdentity": "gb-nr:C10007:2026-12-09",
+    "namespace": "gb-nr",
+    "identity": "C10007",
+    "departureDate": "2026-12-09",
+    "operator": {
+     "code": "CH",
+     "name": "Chiltern Railways"
+    },
+    "modeType": "TRAIN",
+    "inPassengerService": true,
+    "trainReportingIdentity": "1H07"
+   },
+   "temporalData": {
+    "departure": {
+     "scheduleAdvertised": "2026-12-09T09:59:00",
+     "realtimeForecast": "2026-12-09T09:59:00"
+    },
+    "scheduledCallType": "ADVERTISED_OPEN",
+    "realtimeCallType": "ADVERTISED_OPEN",
+    "displayAs": "CALL",
+    "isInterpolated": false
+   },
+   "locationMetadata": {
+    "platform": {
+     "planned": "3",
+     "forecast": "3"
+    }
+   },
+   "origin": [
+    {
+     "location": {
+      "namespace": "gb-nr",
+      "description": "Aylesbury",
+      "shortCodes": [
+       "AYS"
+      ],
+      "longCodes": [
+       "AYLSBRY"
+      ]
+     },
+     "temporalData": {
+      "scheduleAdvertised": "2026-12-09T09:59:00"
+     }
+    }
+   ],
+   "destination": [
+    {
+     "location": {
+      "namespace": "gb-nr",
+      "description": "London Marylebone",
+      "shortCodes": [
+       "MYB"
+      ],
+      "longCodes": [
+       "MARYLBN"
+      ]
+     },
+     "temporalData": {
+      "scheduleAdvertised": "2026-12-09T23:59:00"
+     }
+    }
+   ]
+  }
+ ]
+}

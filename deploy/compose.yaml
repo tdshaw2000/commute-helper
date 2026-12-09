@@ -1,0 +1,34 @@
+# Commute Helper on the server it shares with the owner's other apps. Installed at
+# /srv/commute-helper/compose.yaml by deploy/run_deploy.sh (docs/runbook.md).
+# Its own project name, so nothing here can touch another stack's containers.
+#
+# Settings, from /srv/commute-helper/.env (0600, never committed):
+#   RTT_REFRESH_TOKEN, TFL_APP_KEY, TUBE_LINES, RTT_API_VERSION   read by the app
+#   COMMUTE_IMAGE   the image to run, pinned by digest; pull_deploy.py writes it
+#   EDGE_NETWORK    the edge Caddy stack's Docker network, if not scramble-challenge-edge
+name: commute-helper
+
+services:
+  web:
+    image: ${COMMUTE_IMAGE:-ghcr.io/tdshaw2000/commute-helper:main}
+    restart: unless-stopped
+    env_file: .env
+    read_only: true
+    tmpfs:
+      - /tmp
+    # No ports: the edge Caddy stack reaches the app over its network by this alias.
+    networks:
+      edge:
+        aliases:
+          - commute-helper
+    mem_limit: 128m
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+networks:
+  edge:
+    external: true
+    name: ${EDGE_NETWORK:-scramble-challenge-edge}

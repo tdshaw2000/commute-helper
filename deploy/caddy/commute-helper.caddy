@@ -1,0 +1,23 @@
+# Reference copy of the commute site block in scramble-challenge's edge/Caddyfile (the live
+# one). COMMUTE_SITE_ADDRESS, COMMUTE_BASIC_AUTH_USER and COMMUTE_BASIC_AUTH_HASH come from
+# ~/apps/caddy/.env through edge/compose.yaml. Only /healthz is reachable without the password.
+{$COMMUTE_SITE_ADDRESS} {
+	encode zstd gzip
+	log {
+		output file /var/log/caddy/access.log {
+			roll_size 10MiB
+			roll_keep 5
+		}
+		format json
+	}
+	@health path /healthz
+	handle @health {
+		reverse_proxy commute-helper:8000
+	}
+	handle {
+		basic_auth {
+			{$COMMUTE_BASIC_AUTH_USER} {$COMMUTE_BASIC_AUTH_HASH}
+		}
+		reverse_proxy commute-helper:8000
+	}
+}

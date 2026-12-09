@@ -5,6 +5,13 @@
     review_gate.py gate     PreToolUse. Blocks opening a PR that isn't a draft, and blocks
                             marking a PR ready or merging it until the current commit has
                             passed review. Merges must be merge commits of that exact commit.
+                            PRs that only change OpenSpec documents are never marked ready or
+                            merged by an agent: the owner reviews and merges those.
+
+Cloud sessions can't use `gh pr ...` (GraphQL is refused there), so the REST forms are read too:
+`gh api -X PUT repos/<o>/<r>/pulls/<n>/merge -f merge_method=merge -f sha=<HEAD>` merges under the
+same rules as `gh pr merge --merge --match-head-commit`, `.../ccr/ready_for_review` counts as
+marking ready, and `POST repos/<o>/<r>/pulls` must send draft=true.
 
 Claude Code sends the event as JSON on stdin. Exit code 2 blocks, and stderr tells Claude why.
 Any other failure would let the tool call through, so the gate turns its own errors into blocks.
@@ -37,6 +44,14 @@ API_MERGE = re.compile(
     r"mergePullRequest|mergeBranch|pulls/[^/\s]+/merge\b|repos/[^/\s]+/[^/\s]+/merges\b"
 )
 API_AUTO_MERGE = "enablePullRequestAutoMerge"
+REST_AUTO_MERGE = re.compile(r"/auto_merge\b")
+REST_READY = "ready_for_review"
+REST_MERGE_PATH = re.compile(r"^/?repos/[^/\s]+/[^/\s]+/pulls/\d+/merge/?$")
+REST_PULLS_PATH = re.compile(r"^/?repos/[^/\s]+/[^/\s]+/pulls/?$")
+REST_PULL_PATH = re.compile(r"^/?repos/[^/\s]+/[^/\s]+/pulls/\d+/?$")
+FIELD_FLAGS = {"-f", "-F", "--field", "--raw-field"}
+# Paths whose files are spec documents the owner reviews and merges by hand.
+SPEC_PATHS = ("openspec/",)
 GH_CREATE = re.compile(r"\bgh\b.*\bpr\s+create\b", re.DOTALL)
 SEPARATORS = {";", "&", "&&", "|", "||", "\n", "(", ")"}
 DRAFT_FLAGS = {"--draft", "-d", "--draft=true"}
@@ -213,6 +228,118 @@ def creates_without_draft(command):
     return any(not DRAFT_FLAGS & set(seg) for seg in creates)
 
 
+def _segments(command):
+    """The command as simple commands (word lists) split at ; & | ( ) and newlines, or None if
+    it can't be read (unbalanced quotes)."""
+    lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|()\n")
+    lexer.whitespace = " \t\r"
+    lexer.whitespace_split = True
+    try:
+        words = list(lexer)
+    except ValueError:
+        return None
+    segments, current = [], []
+    for word in words + [";"]:
+        if word in SEPARATORS or set(word) <= set(";&|()\n"):
+            segments.append(current)
+            current = []
+        else:
+            current.append(word)
+    return [seg for seg in segments if seg]
+
+
+GH_API_WORDS = re.compile(r"(^|[\s/])gh\s+api\b")
+GRAPHQL_FROM_FILE = re.compile(r"\bgh\s+api\s+graphql\b.*(query=@|--input\b)", re.DOTALL)
+ENV_WORD = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+PULLS_PATH = re.compile(r"^/?repos/[^/\s$?`]+/[^/\s$?`]+/pulls(/\d+(/[A-Za-z0-9_/]+)?)?/?$")
+
+
+def strip_env(seg):
+    """The simple command without leading VAR=value words or an `env` wrapper."""
+    i = 0
+    while i < len(seg) and (ENV_WORD.match(seg[i]) or (seg[i] == "env" and i == 0)):
+        i += 1
+    return seg[i:]
+
+
+def parse_gh_api(seg):
+    """A `gh api` simple command as {path, method, fields, input}, or None if it isn't one or
+    the gate can't read it (an unknown flag could change the method or body)."""
+    seg = strip_env(seg)
+    if seg[:2] != ["gh", "api"]:
+        return None
+    call = {"path": None, "method": None, "fields": {}, "input": False}
+    i = 2
+    while i < len(seg):
+        word = seg[i]
+        if word in FIELD_FLAGS and i + 1 < len(seg):
+            key, sep, value = seg[i + 1].partition("=")
+            if not sep or key in call["fields"]:
+                return None
+            call["fields"][key] = value
+            i += 2
+        elif word in ("-X", "--method") and i + 1 < len(seg):
+            call["method"] = seg[i + 1].upper()
+            i += 2
+        elif word.startswith("--method=") or (word.startswith("-X") and len(word) > 2):
+            call["method"] = word.split("=", 1)[1] if "=" in word else word[2:]
+            call["method"] = call["method"].upper()
+            i += 1
+        elif word == "--input" and i + 1 < len(seg):
+            call["input"] = True
+            i += 2
+        elif word in ("-H", "--header", "--hostname", "-q", "--jq", "-t", "--template") and (
+            i + 1 < len(seg)
+        ):
+            i += 2
+        elif word in ("--silent", "--include", "-i", "--paginate", "--verbose"):
+            i += 1
+        elif word.startswith("-"):
+            return None
+        elif call["path"] is None:
+            call["path"] = word
+            i += 1
+        else:
+            return None
+    if call["path"] is None:
+        return None
+    if call["method"] is None:
+        call["method"] = "POST" if call["fields"] or call["input"] else "GET"
+    return call
+
+
+def rest_actions(command):
+    """What the REST (gh api) calls in the command do, as a list of (action, detail), or None if
+    a call that touches pulls can't be read. Merges come back as ('merge', (method, sha))."""
+    segments = _segments(command)
+    if segments is None:
+        return None
+    actions = []
+    for seg in segments:
+        call = parse_gh_api(seg)
+        text = " ".join(seg)
+        if call is None:
+            # Wrapped (sudo, command, env -i, /usr/bin/gh...) or unreadable: fail closed.
+            if GH_API_WORDS.search(text) and "pulls" in text:
+                return None
+            continue
+        path, method, fields = call["path"], call["method"], call["fields"]
+        if method != "GET" and "pulls" in path and not PULLS_PATH.match(path):
+            return None  # a write to pulls the gate can't place (variable, query string...)
+        if REST_MERGE_PATH.match(path):
+            if method != "PUT" or call["input"]:
+                actions.append(("api-merge", None))
+            else:
+                actions.append(("merge", (fields.get("merge_method"), fields.get("sha"))))
+        elif REST_PULLS_PATH.match(path) and method == "POST":
+            draft = fields.get("draft", "").lower() == "true" and not call["input"]
+            actions.append((None if draft else "create-not-draft", None))
+        elif REST_PULL_PATH.match(path) and method == "PATCH":
+            if call["input"] or fields.get("draft", "").lower() == "false":
+                actions.append(("ready", None))
+    return actions
+
+
 def gh_merges(command):
     """(method, head sha) for each gh pr merge in the command, or 'auto' or 'admin' if any
     uses those flags."""
@@ -263,10 +390,29 @@ def wants(event):
         return "auto-merge", None
     if tool == "Bash":
         command = str(args.get("command") or "").replace("\\\n", " ")  # join continuations
-        if API_AUTO_MERGE in command:
+        if GRAPHQL_FROM_FILE.search(command):
+            return "unreadable-api", None  # a mutation in a file can't be checked
+        if API_AUTO_MERGE in command or REST_AUTO_MERGE.search(command):
             return "auto-merge", None
         if API_MERGE.search(command):
-            return "api-merge", None
+            # Only a single, plain gh api PUT to pulls/<n>/merge can be checked. curl, bash -c,
+            # merges/mergeBranch and two merges in one command are blocked as unreadable.
+            rest = rest_actions(command)
+            merges = [d for a, d in rest or [] if a == "merge"]
+            if rest is None or len(merges) != 1 or any(a == "api-merge" for a, _ in rest):
+                return "api-merge", None
+            if len(API_MERGE.findall(command)) != 1 or not re.search(r"\bgh\s+api\b", command):
+                return "api-merge", None
+            if (
+                gh_merges(command)
+                or marks_ready(command)
+                or creates_without_draft(command)
+                or any(a not in ("merge", None) for a, _ in rest)
+            ):
+                return "api-merge", None  # nothing else may ride along with the REST merge
+            return "merge", merges
+        if REST_READY in command:
+            return "ready", None
         merges = gh_merges(command)
         if merges in ("auto", "admin"):
             return f"{merges}-merge", None
@@ -276,6 +422,13 @@ def wants(event):
             return "ready", None
         if creates_without_draft(command):
             return "create-not-draft", None
+        if re.search(r"\bgh\s+api\b", command) and "pulls" in command:
+            rest = rest_actions(command)
+            if rest is None:
+                return "unreadable-api", None
+            for action, _ in rest:
+                if action:
+                    return action, None
     return None, None
 
 
@@ -289,9 +442,36 @@ def check_merge(cwd, merges):
             )
         if sha != head:
             block(
-                f"Pin the merge to the reviewed commit: expectedHeadSha (or gh pr merge "
-                f"--match-head-commit) must be HEAD, {head}. " + LOOP
+                f"Pin the merge to the reviewed commit: the REST sha field (or expectedHeadSha, or "
+                f"gh pr merge --match-head-commit) must be HEAD, {head}. "
+                # The gate checks the branch it runs on, not the PR number in the URL; pinning
+                # to HEAD makes GitHub refuse the merge if that PR's head is another commit.
+                + LOOP
             )
+
+
+def default_branch(cwd):
+    ref = git(cwd, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
+    return ref.split("/", 1)[1] if ref and "/" in ref else "main"
+
+
+def check_not_spec_only(cwd):
+    """Block ready/merge for a branch whose changes are all OpenSpec documents."""
+    default = default_branch(cwd)
+    base = git(cwd, "merge-base", f"origin/{default}", "HEAD")
+    if base is None:
+        block(
+            f"Can't find the merge base with origin/{default}, so the gate can't tell whether "
+            f"this is an OpenSpec-only PR. Run git fetch --depth=500 origin {default} first. "
+            + LOOP
+        )
+    changed = git(cwd, "diff", "--name-only", base, "HEAD")
+    files = [f for f in (changed or "").splitlines() if f]
+    if files and all(f.startswith(SPEC_PATHS) for f in files):
+        block(
+            "This PR only changes OpenSpec documents. The owner reviews and merges those by "
+            "hand: leave it as a draft and tell the owner. " + LOOP
+        )
 
 
 def check_ready(cwd):
@@ -340,12 +520,20 @@ def gate(event):
         block("No auto-merge: merge directly once review and CI have passed. " + LOOP)
     if action == "admin-merge":
         block("No --admin merges: they skip GitHub's own checks. " + LOOP)
+    if action == "unreadable-api":
+        block(
+            "The review gate can't read this gh api call to pulls (unknown flag or quoting), so "
+            "it is blocking to be safe. Use a plain gh api call with -X and -f fields. " + LOOP
+        )
     if action == "api-merge":
         block(
-            "Merge with gh pr merge --merge --match-head-commit <HEAD sha>, or the MCP "
-            "merge_pull_request tool, so the review gate can check it. " + LOOP
+            "Merge with `gh api -X PUT repos/<o>/<r>/pulls/<n>/merge -f merge_method=merge "
+            "-f sha=<HEAD sha>` (one merge per command, no --input), or gh pr merge --merge "
+            "--match-head-commit <HEAD sha>, or the MCP merge_pull_request tool, so the review "
+            "gate can check it. " + LOOP
         )
     try:
+        check_not_spec_only(event.get("cwd"))  # first: these PRs are never reviewed
         if action == "merge":
             check_merge(event.get("cwd"), detail)
         check_ready(event.get("cwd"))

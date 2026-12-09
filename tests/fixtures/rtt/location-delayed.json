@@ -1,0 +1,96 @@
+{
+ "systemStatus": {
+  "realtimeNetworkRail": "OK",
+  "rttCore": "OK"
+ },
+ "query": {
+  "location": {
+   "namespace": "gb-nr",
+   "description": "London Marylebone",
+   "shortCodes": [
+    "MYB"
+   ],
+   "longCodes": [
+    "MARYLBN"
+   ]
+  },
+  "timeFrom": "2026-12-09T17:00:00+00:00",
+  "timeTo": "2026-12-09T19:00:00+00:00"
+ },
+ "services": [
+  {
+   "scheduleMetadata": {
+    "uniqueIdentity": "gb-nr:C20008:2026-12-09",
+    "namespace": "gb-nr",
+    "identity": "C20008",
+    "departureDate": "2026-12-09",
+    "operator": {
+     "code": "CH",
+     "name": "Chiltern Railways"
+    },
+    "modeType": "TRAIN",
+    "inPassengerService": true,
+    "trainReportingIdentity": "1H00"
+   },
+   "temporalData": {
+    "departure": {
+     "scheduleAdvertised": "2026-12-09T17:27:00",
+     "realtimeForecast": "2026-12-09T17:35:00"
+    },
+    "scheduledCallType": "ADVERTISED_OPEN",
+    "realtimeCallType": "ADVERTISED_OPEN",
+    "displayAs": "CALL",
+    "isInterpolated": false
+   },
+   "locationMetadata": {
+    "platform": {
+     "planned": "4",
+     "forecast": "4"
+    }
+   },
+   "origin": [
+    {
+     "location": {
+      "namespace": "gb-nr",
+      "description": "London Marylebone",
+      "shortCodes": [
+       "MYB"
+      ],
+      "longCodes": [
+       "MARYLBN"
+      ]
+     },
+     "temporalData": {
+      "scheduleAdvertised": "2026-12-09T17:27:00"
+     }
+    }
+   ],
+   "destination": [
+    {
+     "location": {
+      "namespace": "gb-nr",
+      "description": "Aylesbury Vale Parkway",
+      "shortCodes": [
+       "AVP"
+      ],
+      "longCodes": [
+       "AYLSPWY"
+      ]
+     },
+     "temporalData": {
+      "scheduleAdvertised": "2026-12-09T23:59:00"
+     }
+    }
+   ],
+   "reasons": [
+    {
+     "type": "DELAY",
+     "code": "XW",
+     "system": "TRUST",
+     "shortText": "Earlier signalling problems",
+     "longText": null
+    }
+   ]
+  }
+ ]
+}
