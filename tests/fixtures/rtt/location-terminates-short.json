@@ -1,0 +1,96 @@
+{
+ "systemStatus": {
+  "realtimeNetworkRail": "OK",
+  "rttCore": "OK"
+ },
+ "query": {
+  "location": {
+   "namespace": "gb-nr",
+   "description": "London Marylebone",
+   "shortCodes": [
+    "MYB"
+   ],
+   "longCodes": [
+    "MARYLBN"
+   ]
+  },
+  "timeFrom": "2026-12-09T17:00:00+00:00",
+  "timeTo": "2026-12-09T19:00:00+00:00"
+ },
+ "services": [
+  {
+   "scheduleMetadata": {
+    "uniqueIdentity": "gb-nr:C20002:2026-12-09",
+    "namespace": "gb-nr",
+    "identity": "C20002",
+    "departureDate": "2026-12-09",
+    "operator": {
+     "code": "CH",
+     "name": "Chiltern Railways"
+    },
+    "modeType": "TRAIN",
+    "inPassengerService": true,
+    "trainReportingIdentity": "1H00"
+   },
+   "temporalData": {
+    "departure": {
+     "scheduleAdvertised": "2026-12-09T17:27:00",
+     "realtimeForecast": "2026-12-09T17:27:00"
+    },
+    "scheduledCallType": "ADVERTISED_OPEN",
+    "realtimeCallType": "ADVERTISED_OPEN",
+    "displayAs": "CALL",
+    "isInterpolated": false
+   },
+   "locationMetadata": {
+    "platform": {
+     "planned": "2",
+     "forecast": "2"
+    }
+   },
+   "origin": [
+    {
+     "location": {
+      "namespace": "gb-nr",
+      "description": "London Marylebone",
+      "shortCodes": [
+       "MYB"
+      ],
+      "longCodes": [
+       "MARYLBN"
+      ]
+     },
+     "temporalData": {
+      "scheduleAdvertised": "2026-12-09T17:27:00"
+     }
+    }
+   ],
+   "destination": [
+    {
+     "location": {
+      "namespace": "gb-nr",
+      "description": "Amersham",
+      "shortCodes": [
+       "AMR"
+      ],
+      "longCodes": [
+       "AMERSHM"
+      ]
+     },
+     "temporalData": {
+      "scheduleAdvertised": "2026-12-09T23:59:00"
+     }
+    }
+   ],
+   "reasons": [
+    {
+     "type": "DELAY",
+     "code": "IB",
+     "system": "TRUST",
+     "shortText": "A points failure",
+     "longText": "This train has been altered because of a points failure"
+    }
+   ]
+  }
+ ]
+}

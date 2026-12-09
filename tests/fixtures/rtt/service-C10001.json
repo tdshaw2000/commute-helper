@@ -1,0 +1,162 @@
+{
+ "systemStatus": {
+  "realtimeNetworkRail": "OK",
+  "rttCore": "OK"
+ },
+ "query": {
+  "uniqueIdentity": "gb-nr:C10001:2026-12-09"
+ },
+ "service": {
+  "scheduleMetadata": {
+   "uniqueIdentity": "gb-nr:C10001:2026-12-09",
+   "namespace": "gb-nr",
+   "identity": "C10001",
+   "departureDate": "2026-12-09",
+   "operator": {
+    "code": "CH",
+    "name": "Chiltern Railways"
+   },
+   "modeType": "TRAIN",
+   "inPassengerService": true,
+   "trainReportingIdentity": "1H01"
+  },
+  "locations": [
+   {
+    "location": {
+     "namespace": "gb-nr",
+     "description": "Aylesbury",
+     "shortCodes": [
+      "AYS"
+     ],
+     "longCodes": [
+      "AYLSBRY"
+     ]
+    },
+    "temporalData": {
+     "departure": {
+      "scheduleAdvertised": "2026-12-09T08:14:00",
+      "realtimeForecast": "2026-12-09T08:14:00"
+     },
+     "displayAs": "CALL"
+    },
+    "locationMetadata": {
+     "platform": {
+      "planned": "3",
+      "forecast": "3"
+     }
+    }
+   },
+   {
+    "location": {
+     "namespace": "gb-nr",
+     "description": "Great Missenden",
+     "shortCodes": [
+      "GMN"
+     ]
+    },
+    "temporalData": {
+     "pass": {
+      "scheduleInternal": "2026-12-09T08:21:30"
+     },
+     "displayAs": "PASS"
+    }
+   },
+   {
+    "location": {
+     "namespace": "gb-nr",
+     "description": "Amersham",
+     "shortCodes": [
+      "AMR"
+     ],
+     "longCodes": [
+      "AMERSHM"
+     ]
+    },
+    "temporalData": {
+     "arrival": {
+      "scheduleAdvertised": "2026-12-09T08:28:00",
+      "realtimeForecast": "2026-12-09T08:29:00"
+     },
+     "departure": {
+      "scheduleAdvertised": "2026-12-09T08:29:00",
+      "realtimeForecast": "2026-12-09T08:30:00"
+     },
+     "displayAs": "CALL"
+    }
+   },
+   {
+    "location": {
+     "namespace": "gb-nr",
+     "description": "Harrow-on-the-Hill",
+     "shortCodes": [
+      "HOH"
+     ]
+    },
+    "temporalData": {
+     "arrival": {
+      "scheduleAdvertised": "2026-12-09T08:44:00",
+      "realtimeNoReport": true
+     },
+     "departure": {
+      "scheduleAdvertised": "2026-12-09T08:45:00",
+      "realtimeNoReport": true
+     },
+     "displayAs": "CALL"
+    }
+   },
+   {
+    "location": {
+     "namespace": "gb-nr",
+     "description": "London Marylebone",
+     "shortCodes": [
+      "MYB"
+     ],
+     "longCodes": [
+      "MARYLBN"
+     ]
+    },
+    "temporalData": {
+     "arrival": {
+      "scheduleAdvertised": "2026-12-09T09:02:00",
+      "realtimeForecast": "2026-12-09T09:02:00"
+     },
+     "displayAs": "CALL"
+    }
+   }
+  ],
+  "origin": [
+   {
+    "location": {
+     "namespace": "gb-nr",
+     "description": "Aylesbury",
+     "shortCodes": [
+      "AYS"
+     ],
+     "longCodes": [
+      "AYLSBRY"
+     ]
+    },
+    "temporalData": {
+     "scheduleAdvertised": "2026-12-09T08:14:00"
+    }
+   }
+  ],
+  "destination": [
+   {
+    "location": {
+     "namespace": "gb-nr",
+     "description": "London Marylebone",
+     "shortCodes": [
+      "MYB"
+     ],
+     "longCodes": [
+      "MARYLBN"
+     ]
+    },
+    "temporalData": {
+     "scheduleAdvertised": "2026-12-09T23:59:00"
+    }
+   }
+  ]
+ }
+}

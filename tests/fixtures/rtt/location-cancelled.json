@@ -1,0 +1,95 @@
+{
+ "systemStatus": {
+  "realtimeNetworkRail": "OK",
+  "rttCore": "OK"
+ },
+ "query": {
+  "location": {
+   "namespace": "gb-nr",
+   "description": "Aylesbury",
+   "shortCodes": [
+    "AYS"
+   ],
+   "longCodes": [
+    "AYLSBRY"
+   ]
+  },
+  "timeFrom": "2026-12-09T08:05:00+00:00",
+  "timeTo": "2026-12-09T10:05:00+00:00"
+ },
+ "services": [
+  {
+   "scheduleMetadata": {
+    "uniqueIdentity": "gb-nr:C20001:2026-12-09",
+    "namespace": "gb-nr",
+    "identity": "C20001",
+    "departureDate": "2026-12-09",
+    "operator": {
+     "code": "CH",
+     "name": "Chiltern Railways"
+    },
+    "modeType": "TRAIN",
+    "inPassengerService": true,
+    "trainReportingIdentity": "1H00"
+   },
+   "temporalData": {
+    "departure": {
+     "scheduleAdvertised": "2026-12-09T08:14:00",
+     "isCancelled": true,
+     "cancellationReasonCode": "TG"
+    },
+    "scheduledCallType": "ADVERTISED_OPEN",
+    "displayAs": "CANCELLED",
+    "isInterpolated": false
+   },
+   "locationMetadata": {
+    "platform": {
+     "planned": "3"
+    }
+   },
+   "origin": [
+    {
+     "location": {
+      "namespace": "gb-nr",
+      "description": "Aylesbury",
+      "shortCodes": [
+       "AYS"
+      ],
+      "longCodes": [
+       "AYLSBRY"
+      ]
+     },
+     "temporalData": {
+      "scheduleAdvertised": "2026-12-09T08:14:00"
+     }
+    }
+   ],
+   "destination": [
+    {
+     "location": {
+      "namespace": "gb-nr",
+      "description": "London Marylebone",
+      "shortCodes": [
+       "MYB"
+      ],
+      "longCodes": [
+       "MARYLBN"
+      ]
+     },
+     "temporalData": {
+      "scheduleAdvertised": "2026-12-09T23:59:00"
+     }
+    }
+   ],
+   "reasons": [
+    {
+     "type": "CANCEL",
+     "code": "TG",
+     "system": "TRUST",
+     "shortText": "Shortage of train crew",
+     "longText": null
+    }
+   ]
+  }
+ ]
+}
