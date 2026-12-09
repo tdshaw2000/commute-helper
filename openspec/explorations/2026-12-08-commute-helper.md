@@ -60,7 +60,7 @@ version "2.0"; CHANGELOG latest entry 2026-12-02), plus the README and RTT's dev
 - Auth is `Authorization: Bearer <token>`. Signup at https://api-portal.rtt.io gives *either* a
   long-life access token *or* a long-life refresh token. With a refresh token the proxy must call
   `GET /api/get_access_token` (refresh token as bearer) and use the returned `token` until
-  `validUntil`. The proxy should support both; which one you get decides how much of that we build.
+  `validUntil`. You hold a **refresh token** (verified), so the app does this exchange.
 - RTT's terms say tokens must never be in a distributable/user-side app and must be proxied
   server-side, or they will be revoked. That matches your proxy plan.
 - `GET /api/info` returns the API version and the token's entitlements. Useful as a startup /
@@ -80,16 +80,16 @@ Endpoint: `GET /gb-nr/location` (Network Rail flavour; the generic `/rtt/locatio
 but needs namespaced codes like `gb-nr:AYS`).
 
 ```
-GET /gb-nr/location?code=AYS&filterTo=MYB&timeWindow=180      (before 11:00)
-GET /gb-nr/location?code=MYB&filterTo=AYS&timeWindow=180      (from 11:00)
+GET /gb-nr/location?code=AYS&filterTo=MYB&timeWindow=120      (00:00–10:59)
+GET /gb-nr/location?code=MYB&filterTo=AYS&timeWindow=120      (11:00–23:59)
 ```
 
 - `filterTo` = "trains subsequently calling at" a location; `filterFrom` also exists. This picks up
   trains via both routes (Amersham and High Wycombe).
 - Time window: `timeFrom` defaults to now and the window defaults to **60 minutes**. Off-peak
   Aylesbury has only a couple of London trains an hour, so 60 minutes will often give fewer than
-  5–6 trains. We need `timeWindow` (e.g. 180) or `timeTo`. The spec warns time-window features
-  "may be limited by your authorisation token", so this must be verified with a real free token.
+  6 trains. We use `timeWindow=120` (the 2 hours you chose). The spec warns time-window features
+  "may be limited by your authorisation token"; **verified: the free tier accepts 120**.
 - `timeFrom` without an offset is taken as the location's local time (London). We should send
   explicit offsets anyway.
 - `200` with `services[]`, **`204` when there are none** (late night), `400` for a bad query.
@@ -104,8 +104,8 @@ GET /gb-nr/location?code=MYB&filterTo=AYS&timeWindow=180      (from 11:00)
 | Scheduled time | `temporalData.departure.scheduleAdvertised` (public timetable). `scheduleInternal` is the working timetable, not for display. |
 | Expected time | `temporalData.departure.realtimeForecast`; once departed, `realtimeActual`. `realtimeEstimate` needs a paid entitlement, so not on free tier. `realtimeNoReport: true` means no live report yet. |
 | Delay | `realtimeAdvertisedLateness` is **null until there is an actual time**, so for future trains we compute delay = forecast − scheduleAdvertised ourselves. |
-| Platform | `locationMetadata.platform.{planned, actual}` (strings). `forecast` is documented as "not currently used". |
-| "Platform not yet confirmed" | Best reading: `planned` set but `actual` empty = provisional; neither set = unknown. **Needs checking against real data**, see open questions. |
+| Platform | `locationMetadata.platform.{planned, forecast, actual}` (strings). The spec calls `forecast` "not currently used", but real data fills it in. |
+| "Platform not yet confirmed" | **Verified with real data (§0):** `actual` = confirmed; only `forecast`/`planned` = not yet confirmed; none = unknown. |
 | Cancelled | `temporalData.departure.isCancelled`, `cancellationReasonCode`, and `temporalData.displayAs = CANCELLED`. |
 | Altered | `displayAs` = `STARTS` / `TERMINATES` / `DIVERTED`; `destination[]` differs from the planned one; `reasons[]` (`type` DELAY/CANCEL, `shortText`, `longText`). |
 | Destination | `destination[]` (array: a train can have more than one), each with `location.description`. |
@@ -153,11 +153,11 @@ LineStatus    { statusSeverity: 6, statusSeverityDescription: "Severe Delays",
   - Severity numbers aren't a clean scale (10 = Good Service, 9 Minor Delays, 6 Severe Delays,
     3 Part Suspended, ...). Use `/Line/Meta/Severity` as the reference when we write the ordering.
 - **Line colours** aren't in the API. They come from TfL's design standards and get hard-coded.
-- **Attribution — this conflicts with your brief.** TfL's current Transport Data Service terms
-  (tfl.gov.uk/corporate/terms-and-conditions/transport-data-service) ask for the statement
-  **"Powered by TfL Open Data"**, not "Information supplied by Transport for London". They also ask
-  for an Ordnance Survey statement; that's about map/geographic data, which a status panel doesn't
-  use, but you may want to include it anyway. See open questions.
+- **Attribution:** TfL's current Transport Data Service terms
+  (tfl.gov.uk/corporate/terms-and-conditions/transport-data-service) ask for **"Powered by TfL Open
+  Data"**, which replaces the wording in the original brief (decided, §0). The terms also ask for an
+  Ordnance Survey statement; that covers map/geographic data, which this page doesn't show, so it is
+  left out.
 
 ## 3. What this cloud environment can and can't reach
 
