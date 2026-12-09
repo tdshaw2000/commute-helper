@@ -1,6 +1,7 @@
 """Scenarios from specs/train-departures/spec.md (tasks 4.1-4.4), on fixtures."""
 
 import copy
+import dataclasses
 from datetime import UTC, datetime
 
 import pytest
@@ -224,6 +225,21 @@ def test_quiet_period_shows_all_within_two_hours():
 def test_no_trains_from_204():
     assert parse_board(None, OUT).departures == []
     assert select_departures([], at("2026-12-09T08:05")) == []
+
+
+def test_trains_well_past_departure_are_dropped():
+    departures = board("location-busy.json").departures  # first is 08:14 scheduled
+    first = departures[0]
+    late = dataclasses.replace(first, expected=at("2026-12-09T08:30"))
+    # 08:17: the on-time 08:14 left over 2 minutes ago, so it goes.
+    chosen = select_departures(departures, at("2026-12-09T08:17"))
+    assert london_hhmm(chosen[0].scheduled) == "08:29"
+    # 08:15: within 2 minutes of departure, so it stays (it may still be at the platform).
+    chosen = select_departures(departures, at("2026-12-09T08:15"))
+    assert london_hhmm(chosen[0].scheduled) == "08:14"
+    # A delayed train is judged by its expected time, not its scheduled one.
+    chosen = select_departures([late, *departures[1:]], at("2026-12-09T08:20"))
+    assert london_hhmm(chosen[0].scheduled) == "08:14"
 
 
 # --- 4.4 calling points -----------------------------------------------------------------------
