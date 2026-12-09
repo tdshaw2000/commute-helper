@@ -1,11 +1,48 @@
 # Exploration: personal commute helper
 
-Date: 2026-12-08. Status: **exploration only, awaiting owner review.** No proposal, no code.
+Date: 2026-12-08, updated 2026-12-09 with the owner's decisions (§0). Status: **exploration only, awaiting owner review.** No proposal, no code.
 
 Goal: one page, for one user, showing live Chiltern trains between Aylesbury (AYS) and London
 Marylebone (MYB) next to TfL Tube status, served by a small proxy that holds the API keys.
 
 ---
+
+## 0. Decisions so far (owner, 2026-12-08/09)
+
+These override the options and recommendations further down (§4, §6, §7, §8 are kept as the
+options that were considered).
+
+| Topic | Decision |
+|---|---|
+| Server | OCI A1.Flex (2 OCPU, 12 GB), Ubuntu 24.04, **aarch64**, Always Free. Shared with the owner's other apps. |
+| Stack | **Python**: FastAPI + uvicorn, one Jinja page, a small plain-JavaScript file that polls JSON. Same tooling as wca-records-analyser (uv, ruff, pytest). No front-end framework or build step. |
+| Deploy | **Copy the owner's existing pattern** (puzzle-trainer / wca-records-analyser): CI on GitHub-hosted runners → multi-arch image to public GHCR → deploy job SSHes with a key forced to `~/apps/commute-helper/deploy-launcher.sh` → `deploy/run_deploy.sh` → `pull_deploy.py` (pin digest in `/srv/commute-helper/.env`, wait for `/healthz`, roll back on failure). No self-hosted runner, because the repo will be public. **Docker, not systemd.** |
+| Caddy | A site block in the shared Caddyfile in scramble-challenge's `edge/`, app reached as `commute-helper:8000` on the `scramble-challenge-edge` network; reference copy kept in this repo at `deploy/caddy/commute-helper.caddy`. |
+| Address | `commute.tds-hub.duckdns.org` (DuckDNS wildcard under an existing name; verified it resolves to the box). |
+| Access | **Caddy basic auth**, public. The box already blocks repeated bad requests. The bcrypt hash comes from `~/apps/caddy/.env`, not the public Caddyfile. |
+| Secrets | `RTT_REFRESH_TOKEN`, `TFL_APP_KEY` in `/srv/commute-helper/.env` (0600, never committed, never sent to the browser). |
+| RTT token | Owner holds a **refresh token** (verified). The app exchanges it at `/api/get_access_token`; access tokens last ~20 min, so it renews before `validUntil`. |
+| Trains | Up to **6** trains in the **next 2 hours** (`timeWindow=120`, verified to work on the free tier). Fewer is normal: 08:08–10:08 had only 4. |
+| Direction | London time 00:00–10:59 AYS→MYB, 11:00–23:59 MYB→AYS, every day including weekends and bank holidays. Empty window shows "No trains in the next 2 hours". |
+| Toggle | Manual override lasts **until the next automatic change** (next 11:00 or midnight), on that device. |
+| Tube lines | Default Hammersmith & City, Circle, Metropolitan, Central, Jubilee; a server config option shows/hides any tube line. |
+| Tube panel | Good Service lines in **one compact row** of coloured line names with a tick; each disrupted line gets its own row with its status, tap to read the reason. |
+| Attribution | "Powered by TfL Open Data", linked to TfL. |
+| Look | One clean, high-contrast style (no theme picker); dark mode follows the device. **Compact**: readability over looks, as little scrolling as possible. |
+| Repo | Owner will make it public. |
+
+### What real RTT data showed (AYS→MYB, 2026-12-09 08:08, free tier)
+
+- `timeWindow=120` accepted; `systemStatus` both `OK`.
+- **Service times carry no UTC offset** (`"2026-12-09T08:14:00"`), although the spec says UTC or offset
+  and `query.timeFrom` does have one. They are London local time and must be parsed as
+  `Europe/London`, or every time is an hour out in summer.
+- `locationMetadata.platform` was `{"planned": "3", "forecast": "3"}` with no `actual`, even 6 minutes
+  before departure. The spec says `forecast` is "not currently used"; it is populated.
+- Working assumption until checked: platform **confirmed** = `actual` present; otherwise show
+  `forecast` (or `planned`) marked **not yet confirmed**. An evening sample at Marylebone, where
+  platforms are announced late, will confirm or correct this before a proposal.
+- The raw response is saved on the box (`~/rtt-sample.json`) for use as a recorded fixture.
 
 ## 1. Realtime Trains (RTT) API — what the spec actually says
 
@@ -73,7 +110,7 @@ GET /gb-nr/location?code=MYB&filterTo=AYS&timeWindow=180      (from 11:00)
 | Train id for calling points | `scheduleMetadata.uniqueIdentity` (e.g. `L01525:2025-10-26` style) |
 | Live position | `temporalData.status` (APPROACHING, AT_PLATFORM, DEPARTING...) — optional extra. |
 
-All times are ISO 8601 / RFC 3339 with UTC or an offset.
+The spec says all times are ISO 8601 / RFC 3339 with UTC or an offset. **Real data disagrees for service times** (no offset, London local); see §0.
 
 **Calling points:** the location line-up only carries origin and destination. Full calling points
 need `GET /gb-nr/service?uniqueIdentity=...` — **one extra request per train**. On a 10/min budget
@@ -144,7 +181,7 @@ OCI after deploy) is right.** I'd add five things:
 5. **Post-deploy smoke check.** A `/healthz` that reports when each upstream last succeeded, so
    "deployed" means "talking to RTT and TfL", not just "process running".
 
-## 4. Stack options
+## 4. Stack options (options considered; see §0 for the decision)
 
 The backend is small: two upstream adapters, a cache, a rate limiter, a clock, and one JSON endpoint
 per panel. The front end is one page that polls and renders. No database.
@@ -188,7 +225,7 @@ Requests to upstreams are driven by a cache, never by the number of open tabs:
 - TfL: TTL 60–90 s. Way under its limits.
 - Keys come from the environment (see §7) and are only ever used server-side. The page never sees them.
 
-## 6. Deployment to OCI
+## 6. Deployment to OCI (options considered; see §0 for the decision)
 
 **Getting the build onto the box**
 
@@ -234,7 +271,7 @@ rollback is one command.
 - **CPU architecture:** Ampere A1 shapes are arm64; E2 micro shapes are amd64. Affects the build
   target only.
 
-## 7. Secrets
+## 7. Secrets (options considered; see §0 for the decision)
 
 - Keys (`RTT_TOKEN`, `TFL_APP_KEY`) live on the box in `/etc/commute-helper/env`, `root:root 0600`,
   loaded with systemd `EnvironmentFile=` — or better, systemd `LoadCredential=` so they aren't in
@@ -242,7 +279,7 @@ rollback is one command.
 - `.gitignore` covers `.env*`. A CI check can grep for anything that looks like a key.
 - Basic-auth password (if chosen) is stored only as a bcrypt hash in the Caddyfile.
 
-## 8. Access control
+## 8. Access control (options considered; see §0 for the decision)
 
 | | Caddy basic auth (public) | Tailscale, no public port |
 |---|---|---|
@@ -260,51 +297,32 @@ access (§6).
 
 Each becomes a spec under `openspec/specs/<name>/`:
 
-1. **`commute-direction`** — London-time 11:00 switch from an injected clock, manual override and when
-   it resets, DST behaviour.
-2. **`train-departures`** — RTT adapter and the display model: next N trains, scheduled/expected/delay,
-   platform states (confirmed / provisional / unknown), cancelled/altered/bus-replacement flags,
-   reasons, on-demand calling points, degraded-data warning, empty (204) state.
-3. **`tube-status`** — TfL adapter, line selection, multiple statuses per line, severity order, line
-   colours, expandable reasons, attribution.
-4. **`upstream-proxy`** — caching, single-flight, RTT rate budget, 429 handling, stale serving,
-   demand-driven polling, health endpoint, secrets never leaving the server.
-5. **`dashboard-ui`** — one page, layout (platform prominent), refresh cadence, "last updated",
-   stale indicator, toggle control, phone-friendly.
-6. **`deployment`** — build artifact, systemd unit, Caddy, secrets on the box, OCI firewall steps,
-   deploy pipeline, rollback, post-deploy smoke check.
-7. **`access-control`** — Tailscale or basic auth, whichever you choose.
+1. **`commute-direction`**: London-time 11:00 switch from an injected clock; manual override until the
+   next automatic change; DST behaviour (tests either side of the March and October changes).
+2. **`train-departures`**: RTT adapter (refresh-token exchange, pinned `Version`, London-local time
+   parsing) and the display model: up to 6 trains in 2 hours, scheduled/expected/delay, platform
+   confirmed / not yet confirmed / unknown, cancelled/altered/bus-replacement flags, reasons,
+   on-demand calling points, degraded-data warning, empty state.
+3. **`tube-status`**: TfL adapter, configurable lines, multiple statuses per line, severity order,
+   line colours, compact good-service row, expandable reasons, attribution.
+4. **`upstream-proxy`**: caching, single-flight, RTT rate budget (well under 10/min), 429 handling,
+   stale serving, demand-driven polling, `/healthz`, secrets never leaving the server.
+5. **`dashboard-ui`**: one compact high-contrast page, refresh cadence, "last updated", stale
+   indicator, direction toggle, phone-first.
+6. **`deployment`**: Docker image, GHCR publish, forced-command SSH deploy, pull deploy with
+   health check and rollback, Caddy site block with basic auth, secrets on the box.
+
+Basic auth is small enough to live inside `deployment` rather than its own spec.
 
 Suggested order of changes: first change = 1–5 (a working app against fixtures, runnable locally);
-second change = 6–7 (getting it onto the box, then recording real fixtures there).
+second change = 6 (getting it onto the box, then recording more real fixtures there).
 
-## 10. Open questions
+## 10. Open items
 
-**Need your answer**
-
-1. **OCI instance:** which OS image (Ubuntu version / Oracle Linux) and CPU architecture
-   (Ampere arm64 or AMD/Intel x86_64)? Is it Always Free?
-2. **Tube lines to show:** the brief's line list is still a placeholder. All 11 lines by default, or a
-   short list (e.g. Bakerloo at Marylebone, Metropolitan for the Amersham route)?
-3. **TfL attribution:** TfL's terms ask for "Powered by TfL Open Data". Use that (my suggestion),
-   your original wording, or both?
-4. **Access:** Tailscale or basic auth? Which devices will you open it on, and can they all run Tailscale?
-5. **Stack:** happy with Go + plain JS, or prefer TypeScript throughout?
-6. **Deploy:** Actions over Tailscale SSH (my suggestion with Tailscale), or the box pulling releases?
-7. **Manual direction toggle:** should the override last until the next automatic switch (next 11:00
-   or midnight), until you turn it off, or for a fixed time? Per device, or shared?
-8. **RTT token:** have you signed up yet, and did you get an access token or a refresh token?
-
-**Defaults I'll assume unless you say otherwise**
-
-9. 6 trains, looking up to 3 hours ahead (to be checked against the free-tier time-window limit).
-10. After midnight counts as "before 11:00" (shows AYS→MYB), every day including weekends.
-11. "Platform not yet confirmed" = planned platform only, no `actual`. To be verified with recorded
-    data, including whether the free tier's Simple mode returns platforms at all (a 2026-04-28 fix says
-    platforms are shown without entitlements, which suggests yes).
-12. Show calling points on expand only.
-13. Show the RTT degraded-data warning when `systemStatus` isn't OK.
-14. Check RTT's legal page for an attribution requirement before shipping.
+1. **Platform semantics:** evening Marylebone sample pending (owner running it ~17:00 on 2026-12-09).
+2. **Always Free reclaim:** the box hosts several apps; owner to confirm it has never been flagged
+   as idle. Not a design question for this app.
+3. **RTT attribution:** check RTT's legal page for any attribution requirement before shipping.
 
 ## Sources
 
