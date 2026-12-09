@@ -10,8 +10,9 @@ Constraints that shape the design:
   exchanged for ~20-minute access tokens. Real responses give service times **without** a UTC offset.
 - TfL: `GET /Line/Mode/tube/Status`, `app_key` query parameter.
 - The cloud dev environment can't reach RTT or TfL, so all automated tests run on fixtures.
-- It must slot into the owner's existing Docker/GHCR deploy pattern later (follow-up change), so it
-  is shaped like wca-records-analyser: one container, port 8000, `/healthz`, non-root, read-only FS.
+- It deploys with the owner's existing Docker/GHCR pattern (tdshaw2000/puzzle-trainer and
+  wca-records-analyser), so it is shaped the same: one container, port 8000, `/healthz`, non-root,
+  read-only FS, on the shared `scramble-challenge-edge` network behind the shared Caddy.
 
 ## Goals / Non-Goals
 
@@ -21,7 +22,6 @@ Constraints that shape the design:
 - Safe by construction on rate limits and secrets.
 
 **Non-Goals:**
-- Deployment, CI publish, Caddy and basic auth (follow-up change).
 - Persistence: no database; all state is in memory and rebuilt on restart.
 - Multiple users, accounts or server-side preferences.
 - Stations other than AYS and MYB (codes are configuration constants, but nothing else is built for it).
@@ -141,10 +141,61 @@ one small file with a `prefers-color-scheme: dark` block; system font stack; no 
 ### 10. Packaging
 
 `pyproject.toml` with `uv`; Dockerfile on `python:3.12-slim`, non-root uid, `HEALTHCHECK` on
-`/healthz`, `CMD uvicorn commute_helper.web:app --host 0.0.0.0 --port 8000`. A local `compose.yaml`
-reads `.env` (git-ignored) for running against the real APIs on a machine that can reach them. CI
-(GitHub Actions on hosted runners) runs ruff, pytest and the Playwright check on PRs; publishing and
-deploying come in the follow-up change.
+`/healthz`, `CMD uvicorn commute_helper.web:app --host 0.0.0.0 --port 8000 --workers 1`. A local
+`compose.yaml` reads `.env` (git-ignored) for running against the real APIs on a machine that can
+reach them.
+
+### 11. Deployment: copy puzzle-trainer's mechanism
+
+Reuse puzzle-trainer's files nearly verbatim, renamed, because they are proven on this server and the
+owner already knows how to operate them:
+
+| Piece | Where it runs | Role |
+|---|---|---|
+| `ci.yml` jobs `test` → `image` → `publish` → `deploy` | GitHub-hosted runners | test on PRs and `main`; on `main` push `ghcr.io/tdshaw2000/commute-helper:main` and `:sha-<commit>` (amd64 + arm64 via QEMU), then SSH to the server |
+| `~/apps/commute-helper/deploy-launcher.sh` | server, forced command of the deploy key | `git reset --hard origin/main` on `~/apps/commute-helper/repo`, then exec `deploy/run_deploy.sh` |
+| `deploy/run_deploy.sh` | server | copy `deploy/` to `/srv/commute-helper/` (leaving `.env` and `bad-images`), run `pull_deploy.py` |
+| `deploy/pull_deploy.py` | server, stdlib Python | pull `:main`; if the digest is new, pin `COMMUTE_IMAGE` in `.env`, `docker compose up -d --wait`, keep if healthy within 120 s, else roll back and add to `bad-images` |
+| `deploy/compose.yaml` | server | project `commute-helper`; service `web`, no ports, `read_only`, tmpfs `/tmp`, `mem_limit: 128m`, `env_file: .env`, network `scramble-challenge-edge` alias `commute-helper` |
+| `deploy/caddy/commute-helper.caddy` | reference copy | the block added to scramble-challenge's `edge/Caddyfile` |
+
+The `deploy` job uses `concurrency: deploy-commute-helper, cancel-in-progress: false`, as the other
+apps do, so two quick merges can't run the launcher at once.
+
+**Caddy block** (in scramble-challenge's `edge/Caddyfile`, with `COMMUTE_SITE_ADDRESS`,
+`COMMUTE_BASIC_AUTH_USER` and `COMMUTE_BASIC_AUTH_HASH` passed through `edge/compose.yaml` from
+`~/apps/caddy/.env`):
+
+```
+{$COMMUTE_SITE_ADDRESS} {
+	encode zstd gzip
+	@health path /healthz
+	handle @health {
+		reverse_proxy commute-helper:8000
+	}
+	handle {
+		basic_auth {
+			{$COMMUTE_BASIC_AUTH_USER} {$COMMUTE_BASIC_AUTH_HASH}
+		}
+		reverse_proxy commute-helper:8000
+	}
+}
+```
+
+Defaulting `COMMUTE_SITE_ADDRESS` to a bare port in `edge/compose.yaml` (as the other apps do) keeps
+scramble-challenge's CI smoke test from attempting a real certificate.
+
+**Address:** `commute.tds-hub.duckdns.org` resolves through DuckDNS's wildcard under `tds-hub`, so
+Caddy's normal HTTP-01 challenge works; no new DuckDNS name is needed.
+
+**Secrets on the server:** `/srv/commute-helper/.env` (0600; `RTT_REFRESH_TOKEN`, `TFL_APP_KEY`,
+`TUBE_LINES`, `RTT_API_VERSION`, plus `COMMUTE_IMAGE` written by `pull_deploy.py`), and the two
+basic-auth values in `~/apps/caddy/.env`. The hash is produced with
+`docker compose exec caddy caddy hash-password`.
+
+*Alternatives considered:* systemd service with Caddy on the host (the original brief), Tailscale
+instead of basic auth, and pull-based deploys from a timer. All dropped in favour of matching the
+owner's existing apps (exploration §0, §6).
 
 ## Risks / Trade-offs
 
@@ -159,12 +210,38 @@ deploying come in the follow-up change.
 - [Browser clock wrong, skewing staleness] → Stale flag from the server still applies; client age is a
   secondary signal.
 - [TfL line colours are hard-coded] → They change very rarely; one constant table.
+- [bcrypt hashes contain `$`, which Docker Compose can try to interpolate in `.env`] → Wrap the hash
+  in single quotes in `~/apps/caddy/.env`; the runbook says so and `caddy validate` catches a mangled
+  hash before reload.
+- [Adding the Caddy block recreates the shared Caddy container] → A few seconds' downtime for all apps
+  on the first setup only; later Caddyfile edits use `caddy reload`.
+- [Basic auth exposes a login prompt publicly] → bcrypt hash, long password, and the server's existing
+  blocking of repeated bad requests; `/healthz` is the only unauthenticated path and holds no data.
 
 ## Migration Plan
 
-Not applicable: new app. Deployment is the follow-up change.
+First deploy, following the runbook (`docs/runbook.md`, modelled on puzzle-trainer's):
+
+1. Merge the app PR. `publish` pushes the image; `deploy` fails because the server isn't set up yet
+   (expected, as with the other apps).
+2. On the server: clone to `~/apps/commute-helper/repo`, install the launcher beside it, create
+   `/srv/commute-helper/` and its `.env` with the real keys.
+3. Create a dedicated deploy key, restrict it in `authorized_keys` to the launcher, add
+   `DEPLOY_HOST` and `DEPLOY_SSH_KEY` to the repo's secrets, delete the key files.
+4. Make the GHCR package public; re-run the failed `deploy` job; it reports deployed.
+5. Merge the scramble-challenge PR with the site block; on the server copy `edge/` files to
+   `~/apps/caddy/`, add the three `COMMUTE_*` values to its `.env`, `docker compose up -d`, validate.
+6. Open the page, sign in, confirm live trains and Tube status; check `/healthz`; record fresh
+   fixtures from the server.
+
+**Rollback:** automatic for unhealthy images. By hand: pin an older digest in
+`/srv/commute-helper/.env` and `docker compose up -d --wait web`. To take the app off the server
+entirely: remove the Caddy block and reload, then `docker compose down` in `/srv/commute-helper`.
 
 ## Open Questions
+
+- Whether the server's existing protection against repeated bad requests watches Caddy's logs, and
+  so covers failed basic-auth attempts here. Worth confirming during setup; it doesn't change the design.
 
 - Exact pinned RTT `Version` value: read from `/api/info` on the box when the first fixtures are
   recorded during implementation. Doesn't change the approach.

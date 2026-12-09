@@ -24,8 +24,10 @@ choices, so the app itself can now be specified.
   open. "Last updated" times and a stale-data indicator on the page.
 - A `/healthz` endpoint. Tests run against recorded and hand-made fixtures; contract tests check those
   fixtures against vendored copies of the RTT and TfL API specs.
-- Runs locally in Docker. **Out of scope for this change:** deployment to the OCI box (CI publish,
-  SSH deploy, Caddy site block and basic auth). That is a separate follow-up change.
+- Deployment to the owner's shared OCI server, copying the pattern the owner's other apps use: CI
+  publishes an image to GHCR, a restricted SSH key triggers a pull deploy with health check and
+  rollback, and the shared Caddy serves it at `https://commute.tds-hub.duckdns.org` behind basic auth.
+  The change is complete only when the app is live there and checked against the real APIs.
 
 ## Capabilities
 
@@ -40,6 +42,8 @@ choices, so the app itself can now be specified.
   and health reporting.
 - `dashboard-page`: the single compact page: layout, refresh cadence, freshness indicators and the
   direction toggle.
+- `deployment`: getting the app onto the OCI server and keeping it there: automatic deploys from
+  `main`, rollback, HTTPS address, basic auth and where secrets live.
 
 ### Modified Capabilities
 
@@ -48,12 +52,16 @@ None (no existing specs).
 ## Impact
 
 - New code: Python package (FastAPI, uvicorn, httpx, Jinja2), one HTML template, one small JavaScript
-  file, one stylesheet, a Dockerfile and a local `compose.yaml`.
+  file, one stylesheet, a Dockerfile, a local `compose.yaml`, and a `deploy/` folder (server
+  compose file, deploy launcher, pull-deploy script, reference Caddy block) with a runbook.
 - New dev tooling: `uv`, `ruff`, `pytest`, a JSON Schema / OpenAPI validator for contract tests.
 - Vendored API specs: the RTT OpenAPI 3.1 spec and the TfL Swagger 2.0 document, with the date they
   were taken.
 - External services: RTT (`data.rtt.io`, free tier, refresh token) and TfL (`api.tfl.gov.uk`,
   `app_key`). Credentials come from environment variables only.
 - `CLAUDE.md` gets real lint and test commands for the reviewer.
-- No change to other repos in this change. The follow-up deployment change will touch
-  scramble-challenge's shared Caddyfile.
+- **Other repo:** a small PR to tdshaw2000/scramble-challenge adding the site block to the shared
+  `edge/Caddyfile` and `edge/compose.yaml`.
+- **OCI server:** one-time setup by the owner (deploy checkout, launcher, deploy key, `.env` files,
+  Caddy reload). No change to the other apps beyond a few seconds of Caddy restart.
+- **GitHub:** two repository secrets (`DEPLOY_HOST`, `DEPLOY_SSH_KEY`); the GHCR package made public.

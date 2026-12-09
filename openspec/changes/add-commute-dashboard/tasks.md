@@ -48,10 +48,19 @@
 
 - [ ] 8.1 Add the Dockerfile (python:3.12-slim, non-root, `HEALTHCHECK` on `/healthz`, port 8000) and a local `compose.yaml` reading `.env`; verify `docker compose up` serves the page and the health check turns healthy
 - [ ] 8.2 Add a README section on running locally with fixtures and with real keys; verify the documented commands work as written
-- [ ] 8.3 Owner runs the container once on the OCI box (or any machine that can reach RTT and TfL) with real keys and confirms the page shows live trains and Tube status; record any differences from fixtures as new fixtures
+
+## 9. Deployment (deployment)
+
+- [ ] 9.1 Copy puzzle-trainer's `deploy/` mechanism, renamed for commute-helper: `deploy-launcher.sh`, `run_deploy.sh`, `pull_deploy.py` (image key `COMMUTE_IMAGE`), `compose.yaml` (no ports, read-only, tmpfs, 128m limit, `env_file`, edge network alias `commute-helper`); verify with unit tests for `pull_deploy.py` (new digest kept when healthy, rollback and `bad-images` when not, no-op when unchanged) and a test that parses `deploy/compose.yaml` and asserts no `ports` and the alias
+- [ ] 9.2 Extend `ci.yml` with `image` (build on PRs), `publish` (main only: amd64+arm64 to `ghcr.io/tdshaw2000/commute-helper:main` and `:sha-<commit>`) and `deploy` (main only, hosted runner, host-key pinning, `webfactory/ssh-agent`, `concurrency: deploy-commute-helper`); verify actionlint passes and a test asserts publish/deploy run only on `main`
+- [ ] 9.3 Add `deploy/caddy/commute-helper.caddy` (health path unauthenticated, everything else behind `basic_auth` from `{$COMMUTE_BASIC_AUTH_USER}`/`{$COMMUTE_BASIC_AUTH_HASH}`); verify `caddy validate` passes on it in CI with dummy values
+- [ ] 9.4 Write `docs/runbook.md` modelled on puzzle-trainer's: one-time setup, generating the bcrypt hash and quoting it in `.env`, secrets, everyday operations, rollback; verify every command in it against puzzle-trainer's working runbook
+- [ ] 9.5 Open a PR on tdshaw2000/scramble-challenge adding the site block to `edge/Caddyfile` and `COMMUTE_SITE_ADDRESS` (bare-port default), `COMMUTE_BASIC_AUTH_USER`, `COMMUTE_BASIC_AUTH_HASH` (harmless dummy defaults, so the edge stack still starts in CI) to `edge/compose.yaml` and `edge/README.md`; verify its CI smoke test passes
+- [ ] 9.6 Owner does the one-time server and GitHub setup from the runbook (deploy checkout, launcher, `/srv/commute-helper/.env`, deploy key and secrets, public GHCR package, Caddy `.env` and reload); verify the re-run `deploy` job reports deployed
+- [ ] 9.7 Live check: unauthenticated request to `https://commute.tds-hub.duckdns.org/` gets 401; `/healthz` answers without credentials; after signing in the page shows live trains and Tube status; verify `/healthz` shows recent successful calls to both APIs
+- [ ] 9.8 Record real RTT and TfL responses on the server, add any that differ from the existing fixtures to `tests/fixtures/`, and pin `RTT_API_VERSION` to the value `/api/info` reports; verify the contract and parsing tests still pass with them
 
 ## Workflow follow-up
 
 - Code PRs go through the reviewer loop in `CLAUDE.md`; OpenSpec docs are reviewed by the owner only.
-- Next change: deployment to the OCI box (CI publish to GHCR, forced-command SSH deploy, pull deploy, Caddy site block with basic auth at `commute.tds-hub.duckdns.org`).
-- Archive this change after it ships and the owner is happy.
+- Archive this change once it is live on the server (group 9 done) and the owner is happy.
