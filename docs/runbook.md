@@ -54,7 +54,7 @@ their Caddy for a few seconds.
 
    ```sh
    install -m 600 /dev/null /srv/commute-helper/.env
-   nano /srv/commute-helper/.env
+   vi /srv/commute-helper/.env
    ```
 
    with these lines (the RTT value is your **refresh** token from the RTT API portal, not the
@@ -62,12 +62,13 @@ their Caddy for a few seconds.
 
    ```
    RTT_REFRESH_TOKEN=...
-   TFL_APP_KEY=...
+   TFL_APP_KEY=
    TUBE_LINES=hammersmith-city,circle,metropolitan,central,jubilee
    RTT_API_VERSION=...
    ```
 
-   For `RTT_API_VERSION`, use the `api_version` that `/api/info` reports (step 10 shows how).
+   `TFL_APP_KEY` is optional: left blank, the app calls TfL anonymously, which is plenty for one
+   call a minute (a free key comes from api-portal.tfl.gov.uk). For `RTT_API_VERSION`, use the `api_version` that `/api/info` reports (step 10 shows how).
    `pull_deploy.py` adds a `COMMUTE_IMAGE=` line itself; leave it alone.
 
 5. **Make a deploy key for GitHub Actions** (a dedicated key, not a personal one), restricted
@@ -113,24 +114,32 @@ their Caddy for a few seconds.
    ```sh
    cp compose.yaml Caddyfile ~/apps/caddy/
    sudo install -d -m 755 /var/log/caddy
+   ```
+
+   **Take care with the password hash: if Caddy can't read it, Caddy stops and every site on the
+   server goes down.** These commands write the `.env` lines for you, so nothing is pasted by hand
+   (Caddy itself may be down, so the hash is made with a one-off container):
+
+   ```sh
    cd ~/apps/caddy
-   docker compose exec caddy caddy hash-password    # type the password twice; copy the hash
-   nano .env
+   cp .env .env.bak
+   sed -i '/COMMUTE_/d' .env                          # drop any earlier attempt
+   read -rp 'User name: ' AUTH_USER
+   read -rsp 'New password: ' PW; echo
+   HASH=$(docker compose run --rm --no-deps -T --entrypoint caddy caddy hash-password --plaintext "$PW"); unset PW
+   echo "${HASH:0:7} ${#HASH}"                        # must print: $2a$14$ 60; stop if not
+   printf "COMMUTE_SITE_ADDRESS=commute.tds-hub.duckdns.org\nCOMMUTE_BASIC_AUTH_USER=%s\nCOMMUTE_BASIC_AUTH_HASH='%s'\n" "$AUTH_USER" "$HASH" >> .env
+   unset HASH AUTH_USER
    ```
 
-   and add (the hash in **single quotes**, because it contains `$` signs that Docker Compose
-   would otherwise try to expand):
-
-   ```
-   COMMUTE_SITE_ADDRESS=commute.tds-hub.duckdns.org
-   COMMUTE_BASIC_AUTH_USER=<your user name>
-   COMMUTE_BASIC_AUTH_HASH='$2a$14$...'
-   ```
+   The hash sits in **single quotes** because it contains `$` signs that Docker Compose would
+   otherwise try to expand.
 
    Then:
 
    ```sh
    docker compose up -d       # recreates Caddy: a few seconds of downtime for all the apps
+   docker compose ps --format '{{.Name}} {{.Status}}'   # Up, not Restarting
    docker compose exec caddy caddy validate --config /etc/caddy/Caddyfile
    curl -sI https://commute.tds-hub.duckdns.org/ | head -1          # HTTP/2 401
    curl -s https://commute.tds-hub.duckdns.org/healthz              # {"status":"ok",...}
@@ -161,7 +170,7 @@ their Caddy for a few seconds.
     ACCESS=$(curl -s -H "Authorization: Bearer $RTT_REFRESH_TOKEN" https://data.rtt.io/api/get_access_token | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')
     curl -s -H "Authorization: Bearer $ACCESS" https://data.rtt.io/api/info | python3 -m json.tool | grep api_version
     curl -s -H "Authorization: Bearer $ACCESS" "https://data.rtt.io/gb-nr/location?code=AYS&filterTo=MYB&timeWindow=120" > ~/rtt-recorded-ays.json
-    curl -s "https://api.tfl.gov.uk/Line/Mode/tube/Status?app_key=$TFL_APP_KEY" > ~/tfl-recorded.json
+    curl -s "https://api.tfl.gov.uk/Line/Mode/tube/Status${TFL_APP_KEY:+?app_key=$TFL_APP_KEY}" > ~/tfl-recorded.json
     unset ACCESS RTT_REFRESH_TOKEN TFL_APP_KEY
     ```
 
