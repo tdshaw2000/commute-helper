@@ -9,6 +9,7 @@ from commute_helper.clock import FixedClock
 from commute_helper.config import load_settings
 from commute_helper.web import create_app, create_app_from_env
 from tests.fake_upstream import ACCESS_TOKEN, FakeUpstream
+from tests.fixtures import load
 
 REFRESH = "rtt-refresh-secret"
 TFL_KEY = "tfl-key-secret"
@@ -37,7 +38,7 @@ def client(clock, upstream):
 def test_departures_morning(client):
     body = client.get("/api/departures").json()
     assert body["direction"] == body["automaticDirection"] == "AYS-MYB"
-    assert body["directionLabel"] == "Aylesbury → Marylebone"
+    assert body["directionLabel"] == "Aylesbury to Marylebone"
     assert body["otherDirection"] == "MYB-AYS"
     assert body["nextChange"] == "2026-12-09T11:00:00+00:00"
     assert body["nextChangeLabel"] == "11:00"
@@ -53,6 +54,8 @@ def test_departures_morning(client):
     assert first["status"] == "On time"
     assert first["platform"] == "3" and first["platformState"] == "unconfirmed"
     assert first["id"] == "C10001:2026-12-09"
+    assert first["destination"] == "London Marylebone"
+    assert first["destinationShort"] == "Marylebone"
     assert body["fetchedAt"] == MORNING.isoformat()
     assert body["updated"] == "08:05:00"
     assert body["stale"] is False and body["error"] is None
@@ -62,7 +65,7 @@ def test_departures_override_direction(client):
     body = client.get("/api/departures?direction=MYB-AYS").json()
     assert body["direction"] == "MYB-AYS"
     assert body["automaticDirection"] == "AYS-MYB"
-    assert body["directionLabel"] == "Marylebone → Aylesbury"
+    assert body["directionLabel"] == "Marylebone to Aylesbury"
     assert body["otherDirection"] == "AYS-MYB"
     assert body["trains"] == []  # the fixture's 17:27 is beyond 2 hours from 08:05
 
@@ -73,6 +76,7 @@ def test_departures_evening_delayed_train(client, clock):
     (train,) = body["trains"]
     assert (train["scheduled"], train["expected"], train["status"]) == ("17:27", "17:35", "+8 min")
     assert train["destination"] == "Aylesbury Vale Parkway"
+    assert train["destinationShort"] == "Aylesbury VP"
 
 
 def test_bad_direction_rejected(client):
@@ -247,3 +251,21 @@ def test_refuses_to_start_without_rtt_token(monkeypatch, capsys):
     err = capsys.readouterr().err
     assert "RTT_REFRESH_TOKEN" in err
     assert TFL_KEY not in err
+
+
+def test_short_destinations_for_the_recorded_boards(client, upstream, clock):
+    upstream.departures[("AYS", "MYB")] = load("rtt/location-recorded-ays-2026-12-09.json")
+    upstream.departures[("MYB", "AYS")] = load("rtt/location-recorded-myb-2026-12-09.json")
+    clock.set(datetime(2026, 12, 9, 8, 8, tzinfo=UTC))
+    morning = client.get("/api/departures").json()["trains"]
+    assert {(t["destination"], t["destinationShort"]) for t in morning} == {
+        ("London Marylebone", "Marylebone")
+    }
+    clock.set(datetime(2026, 12, 9, 9, 19, tzinfo=UTC))
+    evening = client.get("/api/departures?direction=MYB-AYS").json()["trains"]
+    assert [(t["destination"], t["destinationShort"]) for t in evening] == [
+        ("Aylesbury", "Aylesbury"),
+        ("Aylesbury Vale Parkway", "Aylesbury VP"),
+        ("Aylesbury", "Aylesbury"),
+        ("Aylesbury Vale Parkway", "Aylesbury VP"),
+    ]

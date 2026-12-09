@@ -6,6 +6,8 @@
 <meta name="color-scheme" content="light dark">
 <meta name="referrer" content="no-referrer">
 <title>Commute</title>
+<link rel="preload" href="/static/fonts/dot-matrix-regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/dot-matrix-bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/app.css">
 <script src="/static/app.js" defer></script>
 </head>
@@ -13,14 +15,19 @@
 <main>
   <section id="trains" class="panel" aria-labelledby="dir-label">
     <header class="panel-head">
-      <h1 id="dir-label">Trains</h1>
+      <p class="meta"><span id="dir-note"></span> <span id="trains-updated" class="updated"></span></p>
       <button type="button" id="toggle" class="toggle" disabled
               aria-describedby="dir-note">Switch</button>
     </header>
-    <p class="meta"><span id="dir-note"></span> <span id="trains-updated" class="updated"></span></p>
     <p id="trains-warning" class="warning" hidden>Live data limited: times may be timetable only</p>
-    <p id="trains-message" class="message" role="status">Loading…</p>
-    <ol id="train-list" class="trains"></ol>
+    <div id="board" class="board">
+      <div class="board-head">
+        <h1 id="dir-label">Trains</h1>
+        <span id="board-clock" role="timer" aria-label="London time"></span>
+      </div>
+      <p id="trains-message" class="message" role="status">Loading...</p>
+      <ol id="train-list" class="trains"></ol>
+    </div>
   </section>
   <section id="tube" class="panel" aria-labelledby="tube-title">
     <header class="panel-head">

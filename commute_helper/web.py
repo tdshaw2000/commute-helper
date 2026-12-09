@@ -28,6 +28,7 @@ from commute_helper.rtt.models import (
     parse_calling_points,
     select_departures,
 )
+from commute_helper.stations import short_name
 from commute_helper.tfl.client import TflClient
 from commute_helper.tfl.models import LineView, TubeStatusBuilder
 from commute_helper.timeutil import london_hhmm, london_hhmmss
@@ -110,6 +111,7 @@ def train_json(train: Departure) -> dict[str, Any]:
         "notCallingDestination": train.not_calling_destination,
         "bus": train.bus,
         "destination": train.destination,
+        "destinationShort": short_name(train.destination),
         "reasons": train.reasons,
     }
 
@@ -135,7 +137,7 @@ def line_json(line: LineView) -> dict[str, Any]:
 
 
 def label(direction: Direction) -> str:
-    return f"{STATION_NAMES[direction.origin]} → {STATION_NAMES[direction.destination]}"
+    return f"{STATION_NAMES[direction.origin]} to {STATION_NAMES[direction.destination]}"
 
 
 def create_app(
