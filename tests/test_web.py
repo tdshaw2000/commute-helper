@@ -354,7 +354,7 @@ def test_page_carries_line_list_and_defaults(client):
         "textColour": "#FFFFFF",
     }
     assert config["defaults"] == list(DEFAULT_LINES)
-    assert response.headers["Content-Security-Policy"] == SECURITY_HEADERS[
-        "Content-Security-Policy"
-    ]
+    assert (
+        response.headers["Content-Security-Policy"] == SECURITY_HEADERS["Content-Security-Policy"]
+    )
     assert "script-src 'self';" in response.headers["Content-Security-Policy"]

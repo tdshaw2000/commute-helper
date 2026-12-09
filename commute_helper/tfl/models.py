@@ -62,6 +62,12 @@ LINES = {
 }
 FALLBACK_STYLE = ("#4D4D4D", "#FFFFFF")
 
+# The one display order for any chosen set: the built-in defaults, then the other lines A to Z.
+LINE_ORDER = DEFAULT_LINES + tuple(
+    sorted((i for i in LINES if i not in DEFAULT_LINES), key=lambda i: LINES[i].name)
+)
+_ORDER = {line_id: position for position, line_id in enumerate(LINE_ORDER)}
+
 
 @dataclass(frozen=True)
 class Status:
@@ -95,6 +101,19 @@ def parse_line_ids(raw: str | None) -> tuple[str, ...]:
         if line_id and line_id not in ids:
             ids.append(line_id)
     return tuple(ids) or DEFAULT_LINES
+
+
+def in_line_order(ids: tuple[str, ...]) -> tuple[str, ...]:
+    """Sort into LINE_ORDER; ids we have no style for keep their given order, at the end."""
+    return tuple(sorted(ids, key=lambda i: _ORDER.get(i, len(_ORDER))))
+
+
+def parse_requested_lines(raw: str) -> tuple[str, ...]:
+    """A browser's `lines` value: known ids only, de-duplicated, in LINE_ORDER. Empty = none.
+    Unknown ids are dropped silently: they come from the client, so logging them would let
+    anyone fill the log."""
+    wanted = {part.strip().lower() for part in raw.split(",")}
+    return tuple(line_id for line_id in LINE_ORDER if line_id in wanted)
 
 
 def severity_rank(severity: int) -> int:
@@ -131,24 +150,26 @@ def _statuses(line: dict) -> list[Status]:
 
 
 class TubeStatusBuilder:
-    """Turns a /Line/Mode/tube/Status response into the panel's view for the configured lines.
-    Warns once per configured line id that TfL doesn't return."""
+    """Turns a /Line/Mode/tube/Status response into the panel's view: for the lines a browser
+    chose, or else the configured default set (sorted into LINE_ORDER). Warns once per
+    configured line id that TfL doesn't return; never about a browser's choice."""
 
     def __init__(self, line_ids: tuple[str, ...]) -> None:
-        self.line_ids = line_ids
+        self.line_ids = in_line_order(line_ids)
         self._warned: set[str] = set()
 
-    def build(self, payload: list) -> TubeView:
+    def build(self, payload: list, chosen: tuple[str, ...] | None = None) -> TubeView:
         by_id = {
             line.get("id"): line
             for line in payload
             if isinstance(line, dict) and isinstance(line.get("id"), str)
         }
         good, disrupted = [], []
-        for line_id in self.line_ids:
+        configured = chosen is None
+        for line_id in self.line_ids if configured else in_line_order(chosen):
             line = by_id.get(line_id)
             if line is None:
-                if line_id not in self._warned:
+                if configured and line_id not in self._warned:
                     self._warned.add(line_id)
                     log.warning("TUBE_LINES names %r, which TfL did not return; skipping", line_id)
                 continue

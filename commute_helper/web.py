@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -30,7 +30,13 @@ from commute_helper.rtt.models import (
 )
 from commute_helper.stations import short_name
 from commute_helper.tfl.client import TflClient
-from commute_helper.tfl.models import LineView, TubeStatusBuilder
+from commute_helper.tfl.models import (
+    LINE_ORDER,
+    LINES,
+    LineView,
+    TubeStatusBuilder,
+    parse_requested_lines,
+)
 from commute_helper.timeutil import london_hhmm, london_hhmmss
 from commute_helper.upstream import (
     CALLING_POINTS_TTL,
@@ -161,6 +167,15 @@ def create_app(
     tube = TubeStatusBuilder(settings.tube_lines)
     cache = UpstreamCache(clock)
     health = Health()
+    # Rendered into the page for the line picker: every line in display order, and the default
+    # set a device with no saved choice shows.
+    tube_config = {
+        "lines": [
+            {"id": i, "name": LINES[i].name, "colour": LINES[i].colour, "textColour": LINES[i].text}
+            for i in LINE_ORDER
+        ],
+        "defaults": [i for i in tube.line_ids if i in LINES],
+    }
 
     def recording(name: str, fetch: Callable) -> Callable:
         async def wrapped():
@@ -191,7 +206,11 @@ def create_app(
 
     @app.get("/", response_class=HTMLResponse)
     async def page(request: Request):
-        return templates.TemplateResponse(request, "index.html", {"tfl_open_data": TFL_OPEN_DATA})
+        return templates.TemplateResponse(
+            request,
+            "index.html",
+            {"tfl_open_data": TFL_OPEN_DATA, "tube_config": tube_config},
+        )
 
     @app.get("/api/departures")
     async def departures(direction: Direction | None = None):
@@ -249,13 +268,14 @@ def create_app(
         return body
 
     @app.get("/api/tube")
-    async def tube_status():
+    async def tube_status(lines: str | None = Query(default=None, max_length=300)):
         result = await cache.get("tube", TUBE_TTL, recording("tfl", tfl.tube_status))
         body: dict[str, Any] = {"good": None, "disrupted": None, **_freshness(result)}
         if result.fetched_at is None:
             body["error"] = f"Tube status is unavailable ({result.error})"
             return body
-        view = tube.build(result.value)
+        chosen = None if lines is None else parse_requested_lines(lines)
+        view = tube.build(result.value, chosen)
         body["good"] = [line_json(line) for line in view.good]
         body["disrupted"] = [line_json(line) for line in view.disrupted]
         return body
