@@ -41,9 +41,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t commute-helper:ci .
-      - run: docker compose -f deploy/compose.yaml config --quiet
-        env:
-          COMMUTE_IMAGE: commute-helper:ci
+      # On the server .env holds the keys; an empty one is enough to check the file.
+      - run: touch deploy/.env && docker compose -f deploy/compose.yaml config --quiet
       - name: Refuses to start without the RTT token
         run: |
           if docker run --rm commute-helper:ci; then
