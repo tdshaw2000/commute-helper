@@ -8,6 +8,7 @@
   const STALE_TICK = 5_000;
   const REQUEST_TIMEOUT = 15_000;
   const OVERRIDE_KEY = "commute.override";
+  const LINES_KEY = "commute.tubeLines";
 
   const $ = (id) => document.getElementById(id);
   const state = {
@@ -62,6 +63,52 @@
     } catch (_) {
       /* storage unavailable: the override lasts for this page only */
     }
+  }
+
+  // ---- chosen Tube lines (per device; the server's default set when none saved) ----
+
+  function readTubeConfig() {
+    try {
+      const config = JSON.parse($("tube-config").textContent);
+      if (Array.isArray(config.lines) && Array.isArray(config.defaults)) return config;
+    } catch (_) {
+      /* fall through */
+    }
+    return { lines: [], defaults: [] };
+  }
+
+  const tubeConfig = readTubeConfig();
+  const knownLines = new Set(tubeConfig.lines.map((line) => line.id));
+
+  // null = no saved choice; [] = a real choice of no lines.
+  function loadChoice() {
+    try {
+      const value = JSON.parse(localStorage.getItem(LINES_KEY));
+      if (!Array.isArray(value) || !value.every((id) => typeof id === "string")) return null;
+      return value.filter((id) => knownLines.has(id));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  let lineChoice = loadChoice();
+
+  function saveChoice(ids) {
+    lineChoice = ids;
+    try {
+      if (ids) localStorage.setItem(LINES_KEY, JSON.stringify(ids));
+      else localStorage.removeItem(LINES_KEY);
+    } catch (_) {
+      /* storage unavailable: the choice lasts for this page only */
+    }
+  }
+
+  function activeLines() {
+    return new Set(lineChoice || tubeConfig.defaults);
+  }
+
+  function tubeURL() {
+    return lineChoice ? "/api/tube?lines=" + encodeURIComponent(lineChoice.join(",")) : "/api/tube";
   }
 
   // ---- staleness ----
@@ -317,18 +364,25 @@
     disrupted.textContent = "";
     message.textContent = "";
     message.classList.remove("error");
+    const active = activeLines();
+    if (active.size === 0) {
+      message.textContent = "No lines chosen";
+      refreshStaleMarks();
+      return;
+    }
     if (!data) return;
     if (!data.good) {
       message.textContent = data.error || "Tube status is unavailable";
       message.classList.add("error");
     } else {
-      for (const line of data.good) {
+      // Filter here too, so an unticked line goes at once, before the server's reply.
+      for (const line of data.good.filter((l) => active.has(l.id))) {
         const item = el("li");
         item.append(chip(line, true));
         item.append(el("span", "visually-hidden", ", Good Service"));
         good.append(item);
       }
-      data.disrupted.forEach((line, index) => {
+      data.disrupted.filter((l) => active.has(l.id)).forEach((line, index) => {
         const item = el("li");
         const button = el("button", "line-button");
         button.type = "button";
@@ -357,15 +411,74 @@
     refreshStaleMarks();
   }
 
+  let tubeSeq = 0;
+
   async function refreshTube() {
+    const seq = ++tubeSeq;
     try {
-      const data = await getJSON("/api/tube");
+      const data = await getJSON(tubeURL());
+      if (seq !== tubeSeq) return; // the chosen lines changed while this was in flight
       if (data.good || !state.tube) state.tube = data;
       else state.tube = Object.assign({}, state.tube, { stale: true, error: data.error });
     } catch (_) {
+      if (seq !== tubeSeq) return;
       if (!state.tube) state.tube = { good: null, error: "Tube status is unavailable (no connection)" };
     }
     renderTube();
+  }
+
+  // ---- line picker ----
+
+  function pickerBoxes() {
+    return [...$("tube-picker-lines").querySelectorAll("input[type=checkbox]")];
+  }
+
+  function syncPicker() {
+    const active = activeLines();
+    for (const box of pickerBoxes()) box.checked = active.has(box.value);
+  }
+
+  function linesChanged() {
+    renderTube();
+    refreshTube();
+  }
+
+  function buildPicker() {
+    const list = $("tube-picker-lines");
+    list.textContent = "";
+    for (const line of tubeConfig.lines) {
+      const label = el("label", "pick");
+      const box = el("input");
+      box.type = "checkbox";
+      box.value = line.id;
+      box.addEventListener("change", () => {
+        saveChoice(pickerBoxes().filter((b) => b.checked).map((b) => b.value));
+        linesChanged();
+      });
+      label.append(box, chip(line, false));
+      list.append(label);
+    }
+    syncPicker();
+  }
+
+  function setPickerOpen(open) {
+    const button = $("lines-button");
+    $("tube-picker").hidden = !open;
+    button.textContent = open ? "Done" : "Lines";
+    button.setAttribute("aria-expanded", String(open));
+    if (open) {
+      syncPicker();
+      const first = pickerBoxes()[0];
+      if (first) first.focus();
+    } else {
+      button.focus();
+    }
+  }
+
+  function resetLines() {
+    saveChoice(null);
+    syncPicker();
+    linesChanged();
   }
 
   // ---- board clock: the device's own time shown in London time, never the data's ----
@@ -417,6 +530,9 @@
   });
   document.addEventListener("DOMContentLoaded", () => {
     $("toggle").addEventListener("click", toggleDirection);
+    buildPicker();
+    $("lines-button").addEventListener("click", () => setPickerOpen($("tube-picker").hidden));
+    $("lines-reset").addEventListener("click", resetLines);
     if (!document.hidden) {
       tickClock();
       start();
