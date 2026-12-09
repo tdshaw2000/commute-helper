@@ -177,3 +177,13 @@ def test_hold_off(clock):
         budget.acquire()
     clock.advance(seconds=1)
     budget.acquire()
+
+
+async def test_cache_is_bounded_when_calls_fail(clock):
+    cache, fetch = UpstreamCache(clock, max_entries=3), Counter()
+    fetch.fail = UpstreamError("down")
+    for i in range(5):
+        clock.advance(seconds=1)
+        await cache.get(f"calling:{i}", CALLING_POINTS_TTL, fetch)
+    assert len(cache._entries) == 3
+    assert len(cache._locks) <= 3

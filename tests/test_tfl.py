@@ -189,3 +189,13 @@ def test_circle_uses_dark_text():
 def test_every_tube_line_has_a_colour():
     ids = {line["id"] for line in load("tfl/recorded-2026-12-09.json")}
     assert ids <= set(LINES)
+
+
+def test_line_without_any_status_says_status_unknown():
+    data = copy.deepcopy(load("tfl/recorded-2026-12-09.json"))
+    for line in data:
+        if line["id"] == "jubilee":
+            line["lineStatuses"] = []
+    view = TubeStatusBuilder(DEFAULT_LINES).build(data)
+    jubilee = next(line for line in view.disrupted if line.id == "jubilee")
+    assert [s.description for s in jubilee.statuses] == ["Status unknown"]

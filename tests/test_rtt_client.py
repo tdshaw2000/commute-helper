@@ -1,5 +1,6 @@
 """RTT client with httpx.MockTransport (task 4.5)."""
 
+import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
 
@@ -193,3 +194,15 @@ async def test_no_token_in_logs(fake, clock, caplog):
     text = caplog.text + str(caught.value)
     assert REFRESH not in text
     assert "access-1" not in text and "access-2" not in text
+
+
+async def test_simultaneous_requests_share_one_token_exchange(fake, clock):
+    async def slow_handler(request):
+        if request.url.path == "/api/get_access_token":
+            await asyncio.sleep(0.02)  # let the other callers arrive mid-exchange
+        return fake.handler(request)
+
+    http = httpx.AsyncClient(transport=httpx.MockTransport(slow_handler))
+    client = RttClient(http, REFRESH, VERSION, clock, RequestBudget(clock, limit=100))
+    await asyncio.gather(*(client.departures("AYS", "MYB") for _ in range(3)))
+    assert fake.issued == 1
