@@ -110,6 +110,7 @@ class UpstreamCache:
                     entry.attempted_at = started
                     log.warning("upstream call for %s failed: %s", key.split(":")[0], error)
                 # A refused budget called nothing, so the next request may try again.
+                self._trim()
                 return self._result(entry, stale=True)
             entry.value, entry.has_value = value, True
             entry.attempted_at = entry.fetched_at = started

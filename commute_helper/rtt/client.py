@@ -1,5 +1,6 @@
 """Realtime Trains HTTP calls (design §4). Thin: parsing lives in rtt/models.py."""
 
+import asyncio
 import logging
 from datetime import datetime, timedelta
 
@@ -41,6 +42,7 @@ class RttClient:
         self._clock = clock
         self._budget = budget
         self._base = base_url.rstrip("/")
+        self._renew_lock = asyncio.Lock()  # one token exchange at a time
         self._access_token: str | None = None
         self._valid_until: datetime | None = None
 
@@ -79,20 +81,24 @@ class RttClient:
         log.info("obtained RTT access token valid until %s", self._valid_until.isoformat())
         return token
 
-    async def _token(self) -> str:
-        if (
-            self._access_token is None
-            or self._valid_until is None
-            or self._valid_until - self._clock.now() < RENEW_BEFORE
-        ):
+    async def _token(self, rejected: str | None = None) -> str:
+        """A usable access token, renewing it if needed. Callers that arrive during a
+        renewal wait for it and reuse its token. `rejected` is a token RTT just refused."""
+        async with self._renew_lock:
+            if (
+                self._access_token is not None
+                and self._access_token != rejected
+                and self._valid_until is not None
+                and self._valid_until - self._clock.now() >= RENEW_BEFORE
+            ):
+                return self._access_token
             return await self._renew()
-        return self._access_token
 
     async def _get(self, path: str, params: dict) -> httpx.Response:
-        response = await self._send(path, await self._token(), params)
+        token = await self._token()
+        response = await self._send(path, token, params)
         if response.status_code == 401:
-            self._access_token = None
-            response = await self._send(path, await self._renew(), params)
+            response = await self._send(path, await self._token(rejected=token), params)
         if response.status_code in (200, 204):
             return response
         raise UpstreamError(f"Realtime Trains returned {response.status_code}")

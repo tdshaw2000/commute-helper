@@ -107,6 +107,10 @@ def _text(value: Any) -> str | None:
     return value.strip() if isinstance(value, str) and value.strip() else None
 
 
+# TfL listed the line but gave no status for it; show that rather than a blank row.
+UNKNOWN_STATUS = Status(severity=-1, description="Status unknown", reason=None)
+
+
 def _statuses(line: dict) -> list[Status]:
     statuses = []
     seen = set()
@@ -123,7 +127,7 @@ def _statuses(line: dict) -> list[Status]:
         seen.add((severity, description, reason))
         statuses.append(Status(severity, description, reason))
     statuses.sort(key=lambda s: severity_rank(s.severity))
-    return statuses
+    return statuses or [UNKNOWN_STATUS]
 
 
 class TubeStatusBuilder:
