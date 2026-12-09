@@ -263,3 +263,29 @@ def test_calling_points_in_order_with_times():
 def test_calling_points_of_empty_response():
     assert parse_calling_points(None) == []
     assert parse_calling_points({"service": {"locations": "nope"}}) == []
+
+
+# --- real replies recorded from the server (task 2.2) ------------------------------------------
+
+
+def test_recorded_aylesbury_morning():
+    """08:08 at Aylesbury: four trains to Marylebone, platforms planned or forecast only."""
+    chosen = select_departures(
+        board("location-recorded-ays-2026-12-09.json").departures, at("2026-12-09T08:08")
+    )
+    assert [london_hhmm(d.scheduled) for d in chosen] == ["08:14", "08:44", "09:18", "09:45"]
+    assert {d.platform_state for d in chosen} == {PlatformState.UNCONFIRMED}
+    assert {d.destination for d in chosen} == {"London Marylebone"}
+
+
+def test_recorded_marylebone_platform_actual_is_confirmed():
+    """09:19 at Marylebone: trains already at the platform report it as actual."""
+    chosen = select_departures(
+        board("location-recorded-myb-2026-12-09.json", RET).departures, at("2026-12-09T09:19")
+    )
+    assert [(london_hhmm(d.scheduled), d.platform, d.platform_state) for d in chosen] == [
+        ("09:27", "5", PlatformState.CONFIRMED),
+        ("09:56", "1", PlatformState.CONFIRMED),
+        ("10:27", "4", PlatformState.UNCONFIRMED),
+        ("10:57", "5", PlatformState.UNCONFIRMED),
+    ]

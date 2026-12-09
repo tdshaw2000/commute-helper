@@ -10,7 +10,7 @@
 ## 2. Fixtures and contract tests
 
 - [x] 2.1 Vendor the RTT OpenAPI spec and TfL Swagger doc under `vendor/` with a README noting source URLs and the date taken; verify both files load as YAML/JSON in a test
-- [ ] 2.2 Add the two recorded RTT samples (`~/rtt-sample.json`, `~/rtt-sample-myb.json`, copied from the box by the owner, HTTP status line removed) and a recorded TfL all-lines response under `tests/fixtures/`; verify they contain no tokens (test greps for `Bearer` and long token-like strings)
+- [x] 2.2 Add the two recorded RTT samples (`~/rtt-sample.json`, `~/rtt-sample-myb.json`, copied from the box by the owner, HTTP status line removed) and a recorded TfL all-lines response under `tests/fixtures/`; verify they contain no tokens (test greps for `Bearer` and long token-like strings)
 - [x] 2.3 Write hand-made RTT fixtures: cancelled with reason, terminates short, diverted, replacement bus, degraded system status, platform changed, BST times without offset, and TfL fixtures: multi-status line, unknown severity; verify each loads
 - [x] 2.4 Contract tests: validate every fixture against the vendored schema for its endpoint; verify they pass and that a deliberately broken fixture fails
 
