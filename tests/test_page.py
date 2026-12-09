@@ -1,6 +1,8 @@
 """Playwright checks of the page (task 7.3; specs/dashboard-page)."""
 
 import os
+import re
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -19,15 +21,17 @@ def browser():
         browser.close()
 
 
-def serve(tube="recorded"):
-    app, _ = build(tube)
+def serve(tube="recorded", anchor=ANCHOR):
+    app, _ = build(tube, anchor)
     return BackgroundServer(app, free_port())
 
 
-def open_page(browser, server, width=390, height=844, scheme="light"):
+def open_page(browser, server, width=390, height=844, scheme="light", anchor=ANCHOR, route=None):
     context = browser.new_context(viewport={"width": width, "height": height}, color_scheme=scheme)
     page = context.new_page()
-    page.clock.install(time=ANCHOR)
+    page.clock.install(time=anchor)
+    if route:
+        page.route("**/api/departures*", route)
     page.goto(server.url)
     page.wait_for_selector("#train-list li")
     page.wait_for_selector("#tube-good li")
@@ -80,7 +84,7 @@ def test_keyboard_expands_calling_points(browser):
 def test_toggle_switches_direction_and_survives_reload(browser):
     with serve() as server:
         page = open_page(browser, server)
-        assert page.locator("#dir-label").inner_text() == "Aylesbury → Marylebone"
+        assert page.locator("#dir-label").inner_text() == "Aylesbury to Marylebone"
         assert "Automatic" in page.locator("#dir-note").inner_text()
         page.click("#toggle")
         page.wait_for_function(
@@ -156,7 +160,7 @@ def test_older_reply_cannot_undo_a_direction_switch(browser):
         for route in held:
             route.continue_()
         page.wait_for_timeout(500)
-        assert page.locator("#dir-label").inner_text() == "Marylebone → Aylesbury"
+        assert page.locator("#dir-label").inner_text() == "Marylebone to Aylesbury"
 
 
 def _hide(page, hidden):
@@ -216,3 +220,248 @@ def test_server_stale_flag_marks_recent_data_stale(browser):
             "() => document.querySelector('#tube-updated').textContent.startsWith('Stale')"
         )
         assert page.locator("#tube-updated").inner_text() == "Stale · <1 min old"
+
+
+# --- the dot-matrix departure board (change restyle-train-board-dot-matrix) -------------------
+
+AMBER = "rgb(255, 165, 0)"
+BLACK = "rgb(0, 0, 0)"
+EVENING = datetime(2026, 12, 9, 17, 0, tzinfo=UTC)
+
+
+def edit_trains(edit):
+    """A route handler that lets the real server answer, then edits its trains."""
+
+    def handler(route):
+        response = route.fetch()
+        body = response.json()
+        if body.get("trains"):
+            edit(body["trains"])
+        route.fulfill(response=response, json=body)
+
+    return handler
+
+
+def mixed_platforms(trains):
+    trains[0].update(platform="3", platformState="confirmed")
+    trains[1].update(platform="4", platformState="unconfirmed")
+    trains[2].update(platform=None, platformState="unknown")
+    trains[3].update(cancelled=True, status="Cancelled", reasons=["Signalling fault"])
+
+
+def test_font_is_self_hosted_and_loaded(browser):
+    with serve() as server:
+        context = browser.new_context(viewport={"width": 390, "height": 844})
+        page = context.new_page()
+        urls = []
+        page.on("request", lambda r: urls.append(r.url))
+        page.clock.install(time=ANCHOR)
+        page.goto(server.url)
+        page.wait_for_selector("#train-list li")
+        loaded = page.evaluate(
+            """async () => {
+                await document.fonts.ready;
+                const faces = [...document.fonts].filter(
+                    f => f.family.replace(/"/g, '') === 'Dot Matrix' && f.status === 'loaded');
+                return [document.fonts.check('19px "Dot Matrix"'),
+                        faces.map(f => f.weight).sort()];
+            }"""
+        )
+        assert loaded == [True, ["400", "700"]], loaded
+        assert urls and all(url.startswith(server.url + "/") for url in urls), urls
+        assert any(url.endswith("/static/fonts/dot-matrix-bold.woff2") for url in urls)
+
+
+def test_board_row_layout_short_name_and_delay(browser):
+    with serve(anchor=EVENING) as server:
+        page = open_page(browser, server, anchor=EVENING)
+        assert page.locator("#dir-label").inner_text() == "Marylebone to Aylesbury"
+        row = page.locator("button.train").first
+        assert row.locator(".time").inner_text() == "17:27"
+        assert row.locator(".dest .short").inner_text() == "Aylesbury VP"
+        assert row.locator(".status").inner_text() == "Exp 17:35"
+        assert row.locator(".note").inner_text() == "+8 min"
+        named = page.get_by_role("button", name=re.compile("Aylesbury Vale Parkway"))
+        assert named.count() == 1
+        assert "Aylesbury VP" not in (named.get_attribute("aria-label") or "")
+        # time, destination, platform and status share one line, in that order
+        boxes = [
+            row.locator(sel).bounding_box() for sel in (".time", ".dest", ".platform", ".status")
+        ]
+        tops = {round(b["y"] + b["height"] / 2) for b in boxes}
+        assert max(tops) - min(tops) <= 3, boxes
+        lefts = [b["x"] for b in boxes]
+        assert lefts == sorted(lefts), boxes
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_board_colours_in_both_schemes(browser, scheme):
+    with serve() as server:
+        page = open_page(browser, server, scheme=scheme, route=edit_trains(mixed_platforms))
+        styles = page.evaluate(
+            """() => {
+                const css = (el) => { const s = getComputedStyle(el);
+                    return {color: s.color, bg: s.backgroundColor, deco: s.textDecorationLine,
+                            opacity: s.opacity, text: el.textContent}; };
+                const rows = [...document.querySelectorAll('button.train')];
+                return {
+                    board: css(document.querySelector('#board')),
+                    plats: rows.slice(0, 4).map(r => css(r.querySelector('.plat'))),
+                    cancelled: ['.time', '.dest', '.status'].map(
+                        s => css(rows[3].querySelector(s))),
+                    cancelledRow: css(rows[3]),
+                };
+            }"""
+        )
+        assert styles["board"]["bg"] == BLACK and styles["board"]["color"] == AMBER
+        confirmed, unconfirmed, unknown, _ = styles["plats"]
+        assert (confirmed["color"], confirmed["bg"], confirmed["text"]) == (BLACK, AMBER, "3")
+        assert unconfirmed["color"] == AMBER and unconfirmed["text"] == "4"
+        assert unconfirmed["bg"] in ("rgba(0, 0, 0, 0)", BLACK)
+        assert unknown["color"] == AMBER and unknown["text"] == "-"
+        for part in styles["cancelled"] + [styles["cancelledRow"]]:
+            assert part["color"] == AMBER and part["deco"] == "none" and part["opacity"] == "1"
+        assert styles["cancelled"][2]["text"] == "Cancelled"
+        # nothing on the board is any colour but amber (black only on the amber platform block)
+        colours = page.evaluate(
+            """() => [...document.querySelectorAll('#board *')]
+                .filter(el => el.childNodes.length && [...el.childNodes].some(
+                    n => n.nodeType === 3 && n.textContent.trim()))
+                .map(el => [getComputedStyle(el).color, el.className])"""
+        )
+        for colour, name in colours:
+            assert colour == AMBER or (colour == BLACK and "confirmed" in name), (colour, name)
+        page_bg = page.evaluate("getComputedStyle(document.body).backgroundColor")
+        assert page_bg == (BLACK if scheme == "dark" else "rgb(255, 255, 255)")
+
+
+def test_unconfirmed_platform_has_no_visible_note(browser):
+    with serve() as server:
+        page = open_page(browser, server, route=edit_trains(mixed_platforms))
+        row = page.locator("button.train").nth(1)
+        assert "not confirmed" not in row.inner_text().replace("not yet confirmed", "")
+        assert row.locator(".visually-hidden", has_text="Platform 4, not yet confirmed").count()
+        note = page.locator("button.train").nth(3).locator(".note")
+        assert note.inner_text() == "Signalling fault"
+
+
+def test_calling_points_use_the_dot_matrix_font(browser):
+    with serve() as server:
+        page = open_page(browser, server)
+        page.locator("button.train").first.click()
+        page.wait_for_selector("text=Amersham")
+        family, size = page.evaluate(
+            """() => { const s = getComputedStyle(document.querySelector('#details-0 table'));
+                       return [s.fontFamily, s.fontSize]; }"""
+        )
+        assert family.startswith('"Dot Matrix"'), family
+        assert size == "15px"
+        assert page.get_by_text("London Marylebone").is_visible()  # full names in the stops
+
+
+def _clock_text(page):
+    return page.locator("#board-clock").inner_text()
+
+
+def test_board_clock(browser):
+    with serve() as server:
+        context = browser.new_context(
+            viewport={"width": 390, "height": 844}, timezone_id="America/New_York"
+        )
+        page = context.new_page()
+        summer = datetime(2026, 7, 1, 7, 9, 41, tzinfo=UTC)
+        page.clock.install(time=summer - timedelta(seconds=5))
+        page.goto(server.url)
+        page.clock.pause_at(summer)
+        assert _clock_text(page) == "08:09:41"
+        assert page.locator("#board-clock").get_attribute("role") == "timer"
+        page.clock.run_for(1000)
+        assert _clock_text(page) == "08:09:42"
+        _hide(page, True)
+        page.clock.set_system_time(summer + timedelta(minutes=10, seconds=1))
+        _hide(page, False)
+        assert _clock_text(page) == "08:19:42"
+
+
+def test_clock_keeps_time_when_data_is_stale(browser):
+    with serve() as server:
+        page = open_page(browser, server)
+        page.route("**/api/**", lambda route: route.abort())
+        page.clock.fast_forward(5 * 60_000)
+        page.wait_for_function(
+            "() => document.querySelector('#trains-updated').textContent.startsWith('Stale')"
+        )
+        page.clock.run_for(1000)
+        expected = page.evaluate(
+            """() => new Intl.DateTimeFormat('en-GB', {timeZone: 'Europe/London',
+                hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'})
+                .format(new Date())"""
+        )
+        assert _clock_text(page) == expected
+        assert expected.startswith("08:1")
+
+
+def _long_destination(trains):
+    trains[1].update(
+        destination="Haddenham & Thame Parkway & Bicester Village",
+        destinationShort="Haddenham & Thame Parkway & Bicester Village",
+    )
+
+
+def test_board_fits_320_wide_and_long_names_wrap(browser):
+    with serve("all-good") as server:
+        page = open_page(
+            browser, server, width=320, height=640, route=edit_trains(_long_destination)
+        )
+        report = page.evaluate(
+            """() => {
+                const doc = document.documentElement;
+                const rows = [...document.querySelectorAll('button.train')];
+                return {
+                    scroll: [doc.scrollWidth, doc.clientWidth],
+                    statusOverflow: rows.map(r => { const s = r.querySelector('.status');
+                        const b = s.getBoundingClientRect(), rb = r.getBoundingClientRect();
+                        return s.scrollWidth > s.clientWidth || b.right > rb.right + 0.5; }),
+                    destClipped: rows.map(r => { const d = r.querySelector('.dest');
+                        return d.scrollWidth > d.clientWidth; }),
+                    longText: rows[1].querySelector('.dest').textContent,
+                    longHeight: rows[1].querySelector('.dest').getBoundingClientRect().height,
+                    oneLine: rows[0].querySelector('.dest').getBoundingClientRect().height,
+                };
+            }"""
+        )
+        assert report["scroll"][0] <= report["scroll"][1], report
+        assert not any(report["statusOverflow"]), report
+        assert not any(report["destClipped"]), report
+        assert report["longText"] == "Haddenham & Thame Parkway & Bicester Village"
+        assert "…" not in report["longText"]
+        assert report["longHeight"] > 1.5 * report["oneLine"], report
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_board_text_contrast(browser, scheme):
+    with serve() as server:
+        page = open_page(browser, server, scheme=scheme, route=edit_trains(mixed_platforms))
+        page.locator("button.train").first.click()
+        page.wait_for_selector("text=Amersham")
+        pairs = page.evaluate(
+            """() => {
+                const rgb = (c) => c.match(/[\\d.]+/g).map(Number);
+                const lum = ([r, g, b]) => { const f = (v) => { v /= 255;
+                    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+                    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+                const background = (el) => { for (; el; el = el.parentElement) {
+                    const c = rgb(getComputedStyle(el).backgroundColor);
+                    if (c.length < 4 || c[3] > 0) return c.slice(0, 3); } return [255, 255, 255]; };
+                return [...document.querySelectorAll('#board *')]
+                    .filter(el => [...el.childNodes].some(
+                        n => n.nodeType === 3 && n.textContent.trim()))
+                    .map(el => { const a = lum(rgb(getComputedStyle(el).color)),
+                                       b = lum(background(el));
+                        return [el.textContent.slice(0, 20),
+                                (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)]; });
+            }"""
+        )
+        assert pairs
+        low = [p for p in pairs if p[1] < 4.5]
+        assert low == [], low
