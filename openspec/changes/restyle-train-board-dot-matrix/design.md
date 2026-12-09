@@ -61,8 +61,10 @@ The board's top line is the direction (`#dir-label`, now inside the board, in th
 clock. The toggle button and the "Automatic / manual" note and "Updated" or "Stale" marker stay
 above the board in the page's normal style, so the freshness signal is unchanged.
 
-Expanded calling points stay inside the board, amber on black, but in the system font: a list of up
-to a dozen stations is easier to scan that way, and their names are not shortened.
+Expanded calling points stay inside the board, amber on black, in the dot-matrix font (Regular,
+15 px, line-height about 1.75 so the rows do not crowd; owner chose this over the system font after
+seeing both in the mock-up). Their station names are shown in full, not shortened: the calling-point
+table has the whole row width for the name.
 
 ### 3. Colours
 
@@ -109,8 +111,8 @@ current time" matters most, and phones keep network-synced time.
 
 ## Risks / Trade-offs
 
-- [Dot fonts get blurry when small] → nothing on the board is below 15 px; calling points use the
-  system font.
+- [Dot fonts get blurry when small, and a long list of stops is busier in dots] → nothing on the
+  board is below 15 px, and calling-point rows get extra line spacing.
 - [No colour for late trains: delays stand out less] → owner's choice; the status column says
   "Exp 08:35" in place of "On time", and the delay is spelt out beneath.
 - [The font's source repo has no LICENSE file] → the licence is in the font files and the README;

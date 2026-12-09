@@ -16,7 +16,7 @@
 - [ ] 3.1 Move `#dir-label` into a board top line with the clock; keep the toggle, direction note and Updated/Stale marker above the board; verify existing toggle and freshness page checks pass with the new heading text
 - [ ] 3.2 Render each train as the four-column grid from design §2 with the line beneath (wording from design §5), the short name visible and the full name visually hidden; verify a Playwright check that a screen-reader name for an Aylesbury Vale Parkway train contains the full name and the visible text is "Aylesbury VP"
 - [ ] 3.3 Board colours fixed at `#FFA500` on `#000`, confirmed platform inverted, plain number when not confirmed, "-" when unknown, no red/green/fade/line-through on the train panel; verify Playwright checks of computed colours for each platform state and for a cancelled train in both light and dark colour schemes
-- [ ] 3.4 Expanded calling points inside the board in the system font, full station names; verify the existing calling-points page check still passes
+- [ ] 3.4 Expanded calling points inside the board in the dot-matrix font (Regular, 15 px, extra line spacing), full station names; verify the existing calling-points page check still passes and a check that the calling-point table's computed font family is the dot-matrix font
 
 ## 4. Clock (train-departures)
 
