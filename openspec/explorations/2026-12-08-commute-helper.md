@@ -9,8 +9,7 @@ Marylebone (MYB) next to TfL Tube status, served by a small proxy that holds the
 
 ## 0. Decisions so far (owner, 2026-12-08/09)
 
-These override the options and recommendations further down (§4, §6, §7, §8 are kept as the
-options that were considered).
+Sections 4, 6, 7 and 8 below have been rewritten to match these decisions.
 
 | Topic | Decision |
 |---|---|
@@ -185,32 +184,22 @@ OCI after deploy) is right.** I'd add five things:
 5. **Post-deploy smoke check.** A `/healthz` that reports when each upstream last succeeded, so
    "deployed" means "talking to RTT and TfL", not just "process running".
 
-## 4. Stack options (options considered; see §0 for the decision)
+## 4. Stack: Python (decided)
 
-The backend is small: two upstream adapters, a cache, a rate limiter, a clock, and one JSON endpoint
-per panel. The front end is one page that polls and renders. No database.
+- **Backend:** Python 3.12, FastAPI + uvicorn, `httpx` for the two upstream APIs. Same tooling as
+  wca-records-analyser: `uv`, `ruff`, `pytest`.
+- **Front end:** one Jinja page plus a small plain-JavaScript file that polls the app's own JSON
+  endpoints and redraws each panel. No framework, no build step. The server does the logic (delay,
+  platform state, direction), so the JS stays small.
+- **Time:** `zoneinfo("Europe/London")`; the clock is injected (a `now()` callable) so the 11:00
+  switch can be tested. Tests cover 10:59:59 and 11:00:00 either side of the 29 Mar 2026 and 25 Oct 2026
+  clock changes, plus those days themselves. RTT service times arrive without an offset and are
+  parsed as London time (see §0).
+- **Contract tests:** validate recorded and hand-made fixtures against the vendored RTT OpenAPI 3.1
+  spec and the TfL Swagger 2.0 doc (`jsonschema` / `openapi-core`).
 
-| | A. Go + vanilla JS | B. Node/TypeScript + vanilla TS | C. Python (Starlette/FastAPI) + htmx |
-|---|---|---|---|
-| Runtime on box | None: one static binary (cross-compile for arm64 or amd64) | Node 22 must be installed and kept patched | Python + venv on the box |
-| Deps | Stdlib covers HTTP, JSON, time zones, embedding static files | Fastify or `node:http`, esbuild, vitest | Starlette/FastAPI, httpx, uvicorn, pytest |
-| Contract tests | `kin-openapi` (OpenAPI 3.1 support is partial; may need to convert or validate with JSON Schema) | `ajv` + an OpenAPI loader; good 3.1 support | `openapi-core` / `jsonschema` |
-| Time zones / injectable clock | `time.LoadLocation("Europe/London")` with embedded tzdata; pass a `func() time.Time` | `Intl` + a small helper, or a library like Luxon; inject a `now()` | `zoneinfo`; inject `now()` |
-| One language front and back | No (Go + JS) | **Yes** | No (htmx means almost no JS) |
-| Deploy story | Copy one file, restart | Ship `dist/` + `node_modules` or bundle | Ship code + lock file, build venv |
-
-**Recommendation: A (Go + plain HTML/CSS/JS, no front-end build step).** For a personal tool on a
-small VM, a single binary with the page embedded is the simplest thing to deploy, update and roll
-back, and it needs nothing installed on the box. The front end is thin because the proxy returns
-data already shaped for the screen (times formatted, delay computed, platform state decided), so
-the JS just renders and polls. B is a close second if you'd rather have one language everywhere and
-better OpenAPI 3.1 tooling.
-
-**Clock and the 11:00 switch (any stack):** inject the clock; compute "London wall time" from it;
-direction = AYS→MYB if London time < 11:00 else MYB→AYS. DST changes happen at 01:00/02:00, so
-11:00 is never ambiguous, but the UTC instant of the switch moves (11:00Z in GMT, 10:00Z in BST).
-Tests should cover 10:59:59 / 11:00:00 on both sides of the 29 Mar 2026 and 25 Oct 2026 changes,
-plus the clocks-change days themselves.
+Options considered and dropped: Go (single-binary deploy no longer matters, since everything ships
+as a Docker image), TypeScript throughout, htmx, and front-end frameworks (too heavy for one page).
 
 ## 5. Proxy, caching and the RTT budget
 
@@ -229,73 +218,44 @@ Requests to upstreams are driven by a cache, never by the number of open tabs:
 - TfL: TTL 60–90 s. Way under its limits.
 - Keys come from the environment (see §7) and are only ever used server-side. The page never sees them.
 
-## 6. Deployment to OCI (options considered; see §0 for the decision)
+## 6. Deployment to OCI (decided: copy the owner's existing pattern)
 
-**Getting the build onto the box**
+Taken from tdshaw2000/puzzle-trainer and wca-records-analyser, which share the box:
 
-| | GitHub Actions deploys over SSH | Box pulls GitHub Releases | GitHub Actions deploys over Tailscale SSH |
-|---|---|---|---|
-| Inbound access | Port 22 open to GitHub's (large, changing) runner IP ranges | None | None (runner joins your tailnet as an ephemeral node) |
-| Secrets in GitHub | SSH deploy key + host key | None, but the box needs a read-only token for a private repo | Tailscale OAuth client secret |
-| Visible deploy result | Yes, the Actions run | No; needs its own reporting | Yes, the Actions run |
-| Rollback | Re-run old workflow or keep previous binary | Point the symlink back | Same as SSH |
+1. **CI** (GitHub-hosted runners): lint, tests, contract tests, Docker build.
+2. **Publish** on `main`: multi-arch image (amd64 + arm64 via QEMU) to public
+   `ghcr.io/tdshaw2000/commute-helper:main`.
+3. **Deploy job:** SSH to `ubuntu@DEPLOY_HOST` with `DEPLOY_SSH_KEY`. On the box that key is
+   restricted in `authorized_keys` to one forced command, `~/apps/commute-helper/deploy-launcher.sh`.
+   No self-hosted runner, because the repo is public and a fork's PR could otherwise run on the box.
+4. **On the box:** the launcher resets `~/apps/commute-helper/repo` to `origin/main` and runs
+   `deploy/run_deploy.sh`, which copies `deploy/` to `/srv/commute-helper/` and runs `pull_deploy.py`:
+   pull `:main`, pin its digest in `/srv/commute-helper/.env`, restart, wait for the Docker health check
+   on `/healthz`, and roll back (recording the image in `bad-images`) if it isn't healthy.
+5. **Container:** no published ports, read-only filesystem, memory limit, non-root user; joins the
+   external `scramble-challenge-edge` network with alias `commute-helper` on port 8000.
+6. **Caddy:** a site block for `commute.tds-hub.duckdns.org` added to the shared Caddyfile in
+   scramble-challenge's `edge/`, with `basic_auth`, copied to `~/apps/caddy/` and reloaded by hand
+   (the existing process). A reference copy lives in this repo at `deploy/caddy/commute-helper.caddy`.
 
-**Recommendation: build in GitHub Actions, deploy over Tailscale SSH** if you choose Tailscale for
-access (§8). You get a visible, green-or-red deploy run (which the repo's review loop expects to
-follow after merge), with no public SSH port. If you choose basic auth instead, I'd go with the
-pull model so SSH stays closed to the internet.
+Docker's restart policy replaces the systemd service from the original brief.
 
-On the box, either way: `/opt/commute-helper/releases/<version>/` with a `current` symlink, so
-rollback is one command.
+**OCI notes:** ports 80/443 are already open on this box for the other apps (scramble-challenge's
+`edge/server-setup.sh` inserts the iptables rule before Ubuntu's REJECT and saves it). Always Free
+instances can be reclaimed if idle; the shared box hosts several apps (see §10).
 
-**systemd:** a `commute-helper.service` running as a dedicated unprivileged user, bound to
-`127.0.0.1:<port>`, `Restart=on-failure`, plus hardening (`NoNewPrivileges`, `ProtectSystem=strict`,
-`ProtectHome`, `PrivateTmp`, `DynamicUser` or a fixed user).
+## 7. Secrets (decided)
 
-**Caddy:** reverse proxy to `127.0.0.1:<port>`.
+- On the box only, in `/srv/commute-helper/.env` (0600, edited with `sudoedit`, never committed):
+  `RTT_REFRESH_TOKEN`, `TFL_APP_KEY`. Read by Docker Compose, used only server-side, never sent to the page.
+- GitHub holds only `DEPLOY_HOST` and `DEPLOY_SSH_KEY`, the same as the other apps.
+- The basic-auth bcrypt hash goes in `~/apps/caddy/.env` and is referenced from the Caddyfile, so it
+  never appears in the public scramble-challenge repo.
 
-- Public + basic auth: Caddy gets a Let's Encrypt certificate for your domain. Needs a domain/DNS
-  name and ports 80 and 443 open.
-- Tailscale: Caddy can fetch the `*.ts.net` certificate from the local Tailscale daemon
-  automatically (needs MagicDNS and HTTPS enabled in the tailnet). `tailscale serve` can do the same
-  job without Caddy; we'd keep Caddy because you asked for it and it keeps the option to go public later.
+## 8. Access control (decided: Caddy basic auth)
 
-**OCI gotchas**
-
-- **Two firewalls.** The VCN security list (or an NSG) must allow ingress, *and* the OS firewall must too.
-- **Ubuntu images** ship iptables rules in `/etc/iptables/rules.v4` that end the INPUT chain with a
-  REJECT. A new ACCEPT for 80/443 must be **inserted before** that REJECT, not appended, then saved with
-  `netfilter-persistent save`. Don't turn on `ufw` on top of it.
-- **Oracle Linux images** use `firewalld` instead (`firewall-cmd --permanent --add-service=https`).
-- With **Tailscale only**, you open *nothing* for the app. Optionally allow UDP 41641 for direct
-  (non-relayed) connections.
-- **Always Free reclaim:** Oracle may reclaim Always Free instances it considers idle (CPU, network and,
-  on A1, memory use below about 20% over 7 days; check the linked page for the exact rule). A commute app won't keep a VM busy. If this is a free-tier box,
-  worth knowing; upgrading the account to Pay As You Go avoids it.
-- **CPU architecture:** Ampere A1 shapes are arm64; E2 micro shapes are amd64. Affects the build
-  target only.
-
-## 7. Secrets (options considered; see §0 for the decision)
-
-- Keys (`RTT_TOKEN`, `TFL_APP_KEY`) live on the box in `/etc/commute-helper/env`, `root:root 0600`,
-  loaded with systemd `EnvironmentFile=` — or better, systemd `LoadCredential=` so they aren't in
-  the process environment. Never in the repo, never in GitHub, never in the page.
-- `.gitignore` covers `.env*`. A CI check can grep for anything that looks like a key.
-- Basic-auth password (if chosen) is stored only as a bcrypt hash in the Caddyfile.
-
-## 8. Access control (options considered; see §0 for the decision)
-
-| | Caddy basic auth (public) | Tailscale, no public port |
-|---|---|---|
-| Exposure | Login prompt on the public internet; bots will find it | Nothing listening publicly |
-| Devices | Any browser, anywhere | Each device needs the Tailscale app and to be signed in |
-| Needs | Domain name, ports 80/443 open, strong password | Tailscale account (free tier is fine), MagicDNS + HTTPS |
-| Phone use | Works; browser may forget the credentials | Works well once the app is installed |
-| Work laptop | Works | May be blocked by employer policy |
-
-**Recommendation: Tailscale**, unless one of the devices you'll check it on can't run Tailscale
-(e.g. a locked-down work laptop). It removes the whole public attack surface and also solves deploy
-access (§6).
+Public site behind Caddy `basic_auth`, over HTTPS with a Let's Encrypt certificate. The box already
+blocks repeated bad requests. Tailscale (no public port) was considered and not chosen.
 
 ## 9. Suggested capability breakdown
 
@@ -337,4 +297,3 @@ second change = 6 (getting it onto the box, then recording more real fixtures th
 - TfL terms: https://tfl.gov.uk/corporate/terms-and-conditions/transport-data-service
 - OCI Ubuntu iptables: https://blogs.oracle.com/developers/post/enabling-network-traffic-to-ubuntu-images-in-oracle-cloud-infrastructure
 - OCI Always Free reclaim: https://docs.oracle.com/en-us/iaas/Content/FreeTier/resourceref.htm
-- Caddy + Tailscale certs: https://tailscale.com/kb/1190/caddy-certificates
