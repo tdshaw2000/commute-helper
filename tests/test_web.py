@@ -1,5 +1,8 @@
 """Routes (task 7.1; specs/dashboard-page, specs/upstream-access)."""
 
+import json
+import logging
+import re
 from datetime import UTC, datetime
 
 import pytest
@@ -7,7 +10,8 @@ from fastapi.testclient import TestClient
 
 from commute_helper.clock import FixedClock
 from commute_helper.config import load_settings
-from commute_helper.web import create_app, create_app_from_env
+from commute_helper.tfl.models import DEFAULT_LINES, LINE_ORDER
+from commute_helper.web import SECURITY_HEADERS, create_app, create_app_from_env
 from tests.fake_upstream import ACCESS_TOKEN, FakeUpstream
 from tests.fixtures import load
 
@@ -269,3 +273,88 @@ def test_short_destinations_for_the_recorded_boards(client, upstream, clock):
         ("Aylesbury", "Aylesbury"),
         ("Aylesbury Vale Parkway", "Aylesbury VP"),
     ]
+
+
+# --- chosen lines (openspec/changes/choose-tube-lines-in-app) ----------------------------------
+
+
+def _ids(body):
+    return [line["id"] for line in body["good"] + body["disrupted"]]
+
+
+def test_tube_chosen_lines_in_fixed_order(client):
+    body = client.get("/api/tube?lines=victoria,bakerloo,circle").json()
+    assert [line["id"] for line in body["good"]] == ["circle", "bakerloo", "victoria"]
+    assert body["disrupted"] == []
+
+
+def test_tube_chosen_lines_unknown_ids_ignored_silently(client, caplog):
+    with caplog.at_level(logging.DEBUG, logger="commute_helper"):
+        body = client.get("/api/tube?lines=crossrail-3,piccadilly,central").json()
+    assert body["good"] == []
+    assert [line["id"] for line in body["disrupted"]] == ["central", "piccadilly"]  # fixed order
+    assert "crossrail-3" not in caplog.text
+
+
+def test_tube_empty_lines_means_none(client):
+    body = client.get("/api/tube?lines=").json()
+    assert body["good"] == [] and body["disrupted"] == []
+    assert "error" not in body or body["error"] is None
+
+
+def test_tube_without_lines_uses_server_default(client):
+    assert _ids(client.get("/api/tube").json()) == [
+        "hammersmith-city",
+        "circle",
+        "metropolitan",
+        "jubilee",
+        "central",
+    ]
+
+
+def test_tube_one_tfl_call_whatever_lines_are_asked_for(client, upstream):
+    for query in ("", "?lines=", "?lines=northern", "?lines=central,jubilee", "?lines=bogus"):
+        client.get("/api/tube" + query)
+    assert len(upstream.tfl_calls()) == 1
+
+
+def test_tube_server_default_from_tube_lines_sorted(clock, upstream):
+    settings = load_settings(
+        {"RTT_REFRESH_TOKEN": REFRESH, "TFL_APP_KEY": TFL_KEY, "TUBE_LINES": "bakerloo,central"}
+    )
+    app = create_app(settings, clock=clock, transport=upstream.transport())
+    with TestClient(app) as client:
+        assert _ids(client.get("/api/tube").json()) == ["bakerloo", "central"]
+        assert [line["id"] for line in client.get("/api/tube").json()["good"]] == ["bakerloo"]
+        config = _page_config(client.get("/").text)
+    assert config["defaults"] == ["central", "bakerloo"]
+
+
+def test_tube_overlong_lines_rejected(client):
+    assert client.get("/api/tube?lines=" + "a" * 1000).status_code == 422
+
+
+def _page_config(html):
+    match = re.search(
+        r'<script type="application/json" id="tube-config">(.*?)</script>', html, re.S
+    )
+    assert match, "tube-config element missing"
+    return json.loads(match.group(1))
+
+
+def test_page_carries_line_list_and_defaults(client):
+    response = client.get("/")
+    config = _page_config(response.text)
+    assert [line["id"] for line in config["lines"]] == list(LINE_ORDER)
+    northern = next(line for line in config["lines"] if line["id"] == "northern")
+    assert northern == {
+        "id": "northern",
+        "name": "Northern",
+        "colour": "#000000",
+        "textColour": "#FFFFFF",
+    }
+    assert config["defaults"] == list(DEFAULT_LINES)
+    assert response.headers["Content-Security-Policy"] == SECURITY_HEADERS[
+        "Content-Security-Policy"
+    ]
+    assert "script-src 'self';" in response.headers["Content-Security-Policy"]
