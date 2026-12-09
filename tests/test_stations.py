@@ -34,4 +34,7 @@ def test_each_part_of_a_joined_destination_is_shortened():
 
 def test_station_names_containing_an_ampersand_are_not_split():
     assert short_name("Chalfont & Latimer & Amersham") == "Chalfont & Amersham"
-    assert short_name("Sudbury & Harrow Road & Seer Green & Jordans") == "Sudbury & Hrw Rd & Seer Green"
+    assert (
+        short_name("Sudbury & Harrow Road & Seer Green & Jordans")
+        == "Sudbury & Hrw Rd & Seer Green"
+    )
