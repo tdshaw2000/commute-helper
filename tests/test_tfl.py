@@ -10,10 +10,12 @@ from commute_helper.errors import UpstreamError
 from commute_helper.tfl.client import TflClient
 from commute_helper.tfl.models import (
     DEFAULT_LINES,
+    LINE_ORDER,
     LINES,
     SEVERITY_ORDER,
     TubeStatusBuilder,
     parse_line_ids,
+    parse_requested_lines,
     severity_rank,
 )
 from tests.fixtures import load
@@ -199,3 +201,78 @@ def test_line_without_any_status_says_status_unknown():
     view = TubeStatusBuilder(DEFAULT_LINES).build(data)
     jubilee = next(line for line in view.disrupted if line.id == "jubilee")
     assert [s.description for s in jubilee.statuses] == ["Status unknown"]
+
+
+# --- chosen lines (openspec/changes/choose-tube-lines-in-app) ----------------------------------
+
+
+def test_line_order_is_defaults_then_the_rest_a_to_z():
+    assert LINE_ORDER == (
+        "hammersmith-city",
+        "circle",
+        "metropolitan",
+        "central",
+        "jubilee",
+        "bakerloo",
+        "district",
+        "northern",
+        "piccadilly",
+        "victoria",
+        "waterloo-city",
+    )
+    assert set(LINE_ORDER) == set(LINES)
+
+
+def test_chosen_lines_shown_in_the_fixed_order():
+    builder = TubeStatusBuilder(DEFAULT_LINES)
+    view = builder.build(load("tfl/recorded-2026-12-09.json"), ("victoria", "bakerloo", "circle"))
+    assert [line.id for line in view.good] == ["circle", "bakerloo", "victoria"]
+
+
+def test_configured_set_is_sorted_into_the_fixed_order():
+    builder = TubeStatusBuilder(parse_line_ids("victoria,bakerloo,circle"))
+    assert builder.line_ids == ("circle", "bakerloo", "victoria")
+    view = builder.build(load("tfl/recorded-2026-12-09.json"))
+    assert [line.id for line in view.good] == ["circle", "bakerloo", "victoria"]
+
+
+def test_default_set_order_unchanged():
+    assert TubeStatusBuilder(DEFAULT_LINES).line_ids == DEFAULT_LINES
+
+
+def test_unknown_configured_line_stays_last_and_still_warns(caplog):
+    builder = TubeStatusBuilder(("crossrail-3", "victoria", "circle"))
+    assert builder.line_ids == ("circle", "victoria", "crossrail-3")
+    with caplog.at_level(logging.WARNING):
+        builder.build(load("tfl/recorded-2026-12-09.json"))
+    assert "crossrail-3" in caplog.text
+
+
+def test_chosen_lines_never_log(caplog):
+    data = [line for line in load("tfl/recorded-2026-12-09.json") if line["id"] != "northern"]
+    builder = TubeStatusBuilder(DEFAULT_LINES)
+    with caplog.at_level(logging.DEBUG):
+        view = builder.build(data, ("northern", "circle"))
+    assert [line.id for line in view.good] == ["circle"]
+    assert caplog.text == ""
+
+
+def test_no_chosen_lines_gives_an_empty_view():
+    view = TubeStatusBuilder(DEFAULT_LINES).build(load("tfl/recorded-2026-12-09.json"), ())
+    assert view.good == [] and view.disrupted == []
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("", ()),
+        ("  ", ()),
+        (",", ()),
+        ("central", ("central",)),
+        (" Jubilee , central,jubilee,", ("central", "jubilee")),
+        ("victoria,bakerloo,circle", ("circle", "bakerloo", "victoria")),
+        ("crossrail-3,central,<script>", ("central",)),
+    ],
+)
+def test_parse_requested_lines(raw, expected):
+    assert parse_requested_lines(raw) == expected

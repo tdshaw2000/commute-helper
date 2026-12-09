@@ -9,6 +9,7 @@
 <link rel="preload" href="/static/fonts/dot-matrix-regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/dot-matrix-bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/app.css">
+<script type="application/json" id="tube-config">{{ tube_config | tojson }}</script>
 <script src="/static/app.js" defer></script>
 </head>
 <body>
@@ -32,8 +33,18 @@
   <section id="tube" class="panel" aria-labelledby="tube-title">
     <header class="panel-head">
       <h2 id="tube-title">Tube</h2>
-      <span id="tube-updated" class="updated"></span>
+      <span class="head-end">
+        <span id="tube-updated" class="updated"></span>
+        <button type="button" id="lines-button" class="lines-button"
+                aria-expanded="false" aria-controls="tube-picker">Lines</button>
+      </span>
     </header>
+    <fieldset id="tube-picker" class="picker" hidden>
+      <legend class="visually-hidden">Tube lines to show</legend>
+      <div id="tube-picker-lines" class="picker-lines"></div>
+      <p class="picker-foot"><span>Saved on this device</span>
+        <button type="button" id="lines-reset" class="link-button">Reset to defaults</button></p>
+    </fieldset>
     <p id="tube-message" class="message" role="status">Loading…</p>
     <ul id="tube-good" class="good-row"></ul>
     <ul id="tube-disrupted" class="disrupted"></ul>

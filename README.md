@@ -43,7 +43,7 @@ Then open <http://127.0.0.1:8000>. `/healthz` shows when each API last answered.
 |---|---|---|
 | `RTT_REFRESH_TOKEN` | yes | Realtime Trains refresh token; the app refuses to start without it |
 | `TFL_APP_KEY` | no | TfL app key; without it TfL is called anonymously |
-| `TUBE_LINES` | no | Comma-separated TfL line ids, in display order (default `hammersmith-city,circle,metropolitan,central,jubilee`) |
+| `TUBE_LINES` | no | Comma-separated TfL line ids shown on devices with no saved choice; each device can choose its own lines with the Lines button. Lines always show in a fixed order (default `hammersmith-city,circle,metropolitan,central,jubilee`) |
 | `RTT_API_VERSION` | no | Pinned RTT API version sent as the `Version` header |
 
 Secrets live only in `.env` (git-ignored) locally and in `/srv/commute-helper/.env` on the server.

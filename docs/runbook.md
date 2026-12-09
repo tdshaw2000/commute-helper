@@ -220,7 +220,8 @@ their Caddy for a few seconds.
   same thing the deploy key triggers.
 - **Logs:** `cd /srv/commute-helper && docker compose logs web --tail 50`. Keys and tokens are
   never logged.
-- **Change a key or the Tube lines:** edit `/srv/commute-helper/.env`, then
+- **Change a key or the default Tube lines** (what a device with no choice of its own shows;
+  each device picks its own with the Lines button): edit `/srv/commute-helper/.env`, then
   `cd /srv/commute-helper && docker compose up -d --wait web`.
 - **Change the password:** run the password part of step 8 again (the two command blocks, the
   validate, then `up -d` and the checks). It replaces all the `COMMUTE_` lines; never edit the

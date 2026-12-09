@@ -507,3 +507,254 @@ def test_board_text_contrast(browser, scheme):
         assert pairs
         low = [p for p in pairs if p[1] < 4.5]
         assert low == [], low
+
+
+# --- choosing Tube lines (change choose-tube-lines-in-app) -------------------------------------
+
+DEFAULT_NAMES = ["Hammersmith & City", "Circle", "Metropolitan", "Jubilee"]  # Central is disrupted
+CHOICE_KEY = "commute.tubeLines"
+
+
+def shown_lines(page):
+    return page.locator("#tube-good .chip, #tube-disrupted .chip").all_inner_texts()
+
+
+def shown_names(page):
+    return [text.removeprefix("✓ ") for text in shown_lines(page)]
+
+
+def open_picker(page):
+    page.click("#lines-button")
+    page.wait_for_selector("#tube-picker input[type=checkbox]")
+
+
+def checkbox(page, name):
+    return page.get_by_role("checkbox", name=name, exact=True)
+
+
+def wait_for_lines(page, names):
+    page.wait_for_function(
+        """(names) => JSON.stringify([...document.querySelectorAll(
+                '#tube-good .chip, #tube-disrupted .chip')]
+                .map(c => c.textContent.replace(/^✓ /, ''))) === JSON.stringify(names)""",
+        arg=names,
+    )
+
+
+def test_lines_button_opens_the_picker(browser):
+    with serve() as server:
+        page = open_page(browser, server)
+        button = page.locator("#lines-button")
+        assert button.inner_text() == "Lines"
+        assert button.get_attribute("aria-expanded") == "false"
+        assert page.locator("#tube-picker").is_hidden()
+        open_picker(page)
+        assert button.inner_text() == "Done"
+        assert button.get_attribute("aria-expanded") == "true"
+        assert button.get_attribute("aria-controls") == "tube-picker"
+        boxes = page.locator("#tube-picker input[type=checkbox]")
+        assert boxes.count() == 11
+        labels = page.locator("#tube-picker label").all_inner_texts()
+        assert [t.strip() for t in labels] == [
+            "Hammersmith & City",
+            "Circle",
+            "Metropolitan",
+            "Central",
+            "Jubilee",
+            "Bakerloo",
+            "District",
+            "Northern",
+            "Piccadilly",
+            "Victoria",
+            "Waterloo & City",
+        ]
+        ticked = [boxes.nth(i).is_checked() for i in range(11)]
+        assert ticked == [True] * 5 + [False] * 6
+        assert page.evaluate("() => document.activeElement.type") == "checkbox"
+        assert page.get_by_text("Saved on this device").is_visible()
+        assert page.get_by_role("button", name="Reset to defaults").is_visible()
+        # Each line name is shown in its line colour.
+        chip = page.locator("#tube-picker label", has_text="Central").locator(".chip")
+        assert chip.evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(227, 32, 23)"
+
+
+def test_done_closes_the_picker_and_keeps_the_choice(browser):
+    with serve() as server:
+        page = open_page(browser, server)
+        open_picker(page)
+        page.click("#lines-button")
+        button = page.locator("#lines-button")
+        assert page.locator("#tube-picker").is_hidden()
+        assert button.inner_text() == "Lines"
+        assert button.get_attribute("aria-expanded") == "false"
+        assert page.evaluate("() => document.activeElement.id") == "lines-button"
+        assert sorted(shown_names(page)) == sorted(DEFAULT_NAMES + ["Central"])
+
+
+def test_ticking_and_unticking_change_the_panel_without_reload(browser):
+    with serve() as server:
+        page = open_page(browser, server)
+        requests = []
+        page.on("request", lambda r: requests.append(r.url) if "/api/tube" in r.url else None)
+        page.evaluate("() => { window.__sameDocument = true; }")
+        open_picker(page)
+        checkbox(page, "Northern").check()
+        wait_for_lines(
+            page, ["Hammersmith & City", "Circle", "Metropolitan", "Jubilee", "Northern", "Central"]
+        )
+        assert any("lines=" in url and "northern" in url for url in requests)
+        checkbox(page, "Circle").uncheck()
+        # Hiding a line needs no round trip.
+        assert "Circle" not in shown_names(page)
+        assert page.evaluate("() => window.__sameDocument") is True
+        saved = page.evaluate(f"() => JSON.parse(localStorage.getItem('{CHOICE_KEY}'))")
+        assert saved == ["hammersmith-city", "metropolitan", "central", "jubilee", "northern"]
+
+
+def test_choice_is_per_device_and_survives_reload(browser):
+    with serve() as server:
+        page = open_page(browser, server)
+        open_picker(page)
+        checkbox(page, "District").check()
+        wait_for_lines(
+            page, ["Hammersmith & City", "Circle", "Metropolitan", "Jubilee", "District", "Central"]
+        )
+        page.reload()
+        wait_for_lines(
+            page, ["Hammersmith & City", "Circle", "Metropolitan", "Jubilee", "District", "Central"]
+        )
+        other = open_page(browser, server)  # a fresh browser context is another device
+        assert shown_names(other) == DEFAULT_NAMES + ["Central"]
+
+
+def test_fixed_order_whatever_order_lines_are_ticked(browser):
+    with serve() as server:
+        page = open_page(browser, server)
+        open_picker(page)
+        for name in ["Hammersmith & City", "Metropolitan", "Central", "Jubilee"]:
+            checkbox(page, name).uncheck()
+        for name in ["Victoria", "Bakerloo"]:
+            checkbox(page, name).check()
+        wait_for_lines(page, ["Circle", "Bakerloo", "Victoria"])
+
+
+def test_reset_to_defaults(browser):
+    with serve() as server:
+        page = open_page(browser, server)
+        open_picker(page)
+        checkbox(page, "Circle").uncheck()
+        checkbox(page, "Victoria").check()
+        wait_for_lines(
+            page, ["Hammersmith & City", "Metropolitan", "Jubilee", "Victoria", "Central"]
+        )
+        page.get_by_role("button", name="Reset to defaults").click()
+        wait_for_lines(page, DEFAULT_NAMES + ["Central"])
+        assert page.evaluate(f"() => localStorage.getItem('{CHOICE_KEY}')") is None
+        assert checkbox(page, "Circle").is_checked()
+        assert not checkbox(page, "Victoria").is_checked()
+
+
+@pytest.mark.parametrize("stored", ["not json", '{"a": 1}', "[1, 2]", '"central"'])
+def test_corrupt_saved_choice_falls_back_to_defaults(browser, stored):
+    with serve() as server:
+        context = browser.new_context(viewport={"width": 390, "height": 844})
+        context.add_init_script(f"localStorage.setItem('{CHOICE_KEY}', {stored!r})")
+        page = context.new_page()
+        urls = []
+        page.on("request", lambda r: urls.append(r.url) if "/api/tube" in r.url else None)
+        page.clock.install(time=ANCHOR)
+        page.goto(server.url)
+        page.wait_for_selector("#tube-good li")
+        assert shown_names(page) == DEFAULT_NAMES + ["Central"]
+        assert urls and all("lines=" not in url for url in urls)
+
+
+def test_no_lines_chosen(browser):
+    with serve() as server:
+        page = open_page(browser, server)
+        open_picker(page)
+        for name in DEFAULT_NAMES + ["Central"]:
+            checkbox(page, name).uncheck()
+        page.click("#lines-button")
+        page.wait_for_function(
+            "() => document.querySelector('#tube-message').textContent === 'No lines chosen'"
+        )
+        assert shown_lines(page) == []
+        assert page.locator("#lines-button").is_visible()
+        assert page.get_by_text("Powered by TfL Open Data").is_visible()
+        page.reload()
+        page.wait_for_function(
+            "() => document.querySelector('#tube-message').textContent === 'No lines chosen'"
+        )
+
+
+def test_tube_heading_no_taller_with_the_lines_button(browser):
+    with serve("all-good") as server:
+        page = open_page(browser, server)
+        head = page.locator("#tube .panel-head").bounding_box()
+        assert head["height"] <= 44.5, head
+        train_head = page.locator("#trains .panel-head").bounding_box()
+        assert head["height"] <= train_head["height"] + 0.5
+
+
+def test_picker_touch_targets_and_keyboard(browser):
+    with serve() as server:
+        page = open_page(browser, server)
+        button = page.locator("#lines-button")
+        box = button.bounding_box()
+        assert box["width"] >= 44 and box["height"] >= 44, box
+        button.focus()
+        page.keyboard.press("Enter")
+        page.wait_for_selector("#tube-picker input[type=checkbox]")
+        assert button.get_attribute("aria-expanded") == "true"
+        for label in page.locator("#tube-picker label").all():
+            box = label.bounding_box()
+            assert box["width"] >= 44 and box["height"] >= 44, box
+        reset = page.get_by_role("button", name="Reset to defaults").bounding_box()
+        assert reset["width"] >= 44 and reset["height"] >= 44, reset
+        # Space on the focused (first) checkbox unticks Hammersmith & City.
+        page.keyboard.press("Space")
+        assert not checkbox(page, "Hammersmith & City").is_checked()
+        assert "Hammersmith & City" not in shown_names(page)
+        assert page.get_by_role("group", name="Tube lines to show").is_visible()
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_picker_fits_320_wide_with_readable_text(browser, scheme):
+    with serve("multi") as server:
+        page = open_page(browser, server, width=320, height=640, scheme=scheme)
+        open_picker(page)
+        overflow = page.evaluate(
+            """() => {
+                const doc = document.documentElement;
+                const wide = [...document.querySelectorAll('main *')]
+                    .filter(e => e.getBoundingClientRect().right > doc.clientWidth + 0.5)
+                    .map(e => e.className || e.tagName);
+                return [doc.scrollWidth, doc.clientWidth, wide];
+            }"""
+        )
+        assert overflow[0] <= overflow[1], overflow
+        assert overflow[2] == [], overflow
+        pairs = page.evaluate(
+            """() => {
+                const rgb = (c) => c.match(/[\\d.]+/g).map(Number);
+                const lum = ([r, g, b]) => { const f = (v) => { v /= 255;
+                    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+                    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+                const background = (el) => { for (; el; el = el.parentElement) {
+                    const c = rgb(getComputedStyle(el).backgroundColor);
+                    if (c.length < 4 || c[3] > 0) return c.slice(0, 3); }
+                    return rgb(getComputedStyle(document.body).backgroundColor); };
+                const els = [...document.querySelectorAll('#tube-picker *, #lines-button')];
+                return els
+                    .filter(el => [...el.childNodes].some(
+                        n => n.nodeType === 3 && n.textContent.trim()))
+                    .map(el => { const a = lum(rgb(getComputedStyle(el).color)),
+                                       b = lum(background(el));
+                        return [el.textContent.slice(0, 20),
+                                (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)]; });
+            }"""
+        )
+        assert len(pairs) >= 13, pairs
+        low = [p for p in pairs if p[1] < 4.5]
+        assert low == [], low
