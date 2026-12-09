@@ -181,10 +181,24 @@ def parse_board(payload: dict | None, direction: Direction) -> DepartureBoard:
     return DepartureBoard(departures=departures, degraded=is_degraded(payload))
 
 
+DEPARTED_GRACE = timedelta(minutes=2)
+
+
 def select_departures(departures: list[Departure], now: datetime) -> list[Departure]:
-    """Up to 6 trains, in order of scheduled departure, departing within the next 2 hours."""
+    """Up to 6 trains, in order of scheduled departure, departing within the next 2 hours.
+
+    A train is dropped once its expected (else scheduled) departure is more than
+    DEPARTED_GRACE in the past, since RTT keeps listing it for a while after it has left.
+    """
     horizon = now + WINDOW
-    timed = [d for d in departures if d.scheduled is not None and d.scheduled <= horizon]
+    gone_before = now - DEPARTED_GRACE
+    timed = [
+        d
+        for d in departures
+        if d.scheduled is not None
+        and d.scheduled <= horizon
+        and (d.expected or d.scheduled) >= gone_before
+    ]
     timed.sort(key=lambda d: d.scheduled)
     return timed[:MAX_TRAINS]
 

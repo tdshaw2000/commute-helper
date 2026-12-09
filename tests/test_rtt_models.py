@@ -228,9 +228,10 @@ def test_no_trains_from_204():
 
 
 def test_trains_well_past_departure_are_dropped():
-    departures = board("location-busy.json").departures  # first is 08:14 scheduled
-    first = departures[0]
+    departures = board("location-busy.json").departures
+    first = min(departures, key=lambda d: d.scheduled)  # the 08:14
     late = dataclasses.replace(first, expected=at("2026-12-09T08:30"))
+    others = [d for d in departures if d is not first]
     # 08:17: the on-time 08:14 left over 2 minutes ago, so it goes.
     chosen = select_departures(departures, at("2026-12-09T08:17"))
     assert london_hhmm(chosen[0].scheduled) == "08:29"
@@ -238,7 +239,7 @@ def test_trains_well_past_departure_are_dropped():
     chosen = select_departures(departures, at("2026-12-09T08:15"))
     assert london_hhmm(chosen[0].scheduled) == "08:14"
     # A delayed train is judged by its expected time, not its scheduled one.
-    chosen = select_departures([late, *departures[1:]], at("2026-12-09T08:20"))
+    chosen = select_departures([late, *others], at("2026-12-09T08:20"))
     assert london_hhmm(chosen[0].scheduled) == "08:14"
 
 
