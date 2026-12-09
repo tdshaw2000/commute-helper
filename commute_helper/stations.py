@@ -13,8 +13,9 @@ SHORT_NAMES = {
 }
 
 JOIN = " & "
-# Longest names first, so "Seer Green & Jordans" wins over a bare "Seer Green".
-_BY_LENGTH = sorted(SHORT_NAMES, key=lambda name: name.count(JOIN), reverse=True)
+# Station names made of several " & " parts are tried before single parts, so a name such as
+# "Chalfont & Latimer" is matched whole rather than split at its ampersand.
+_MOST_PARTS_FIRST = sorted(SHORT_NAMES, key=lambda name: name.count(JOIN), reverse=True)
 
 
 def short_name(name: str) -> str:
@@ -25,7 +26,7 @@ def short_name(name: str) -> str:
     out: list[str] = []
     i = 0
     while i < len(parts):
-        for full in _BY_LENGTH:
+        for full in _MOST_PARTS_FIRST:
             width = full.count(JOIN) + 1
             if JOIN.join(parts[i : i + width]) == full:
                 out.append(SHORT_NAMES[full])

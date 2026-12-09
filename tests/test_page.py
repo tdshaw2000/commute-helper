@@ -283,7 +283,7 @@ def test_board_row_layout_short_name_and_delay(browser):
         assert row.locator(".note").inner_text() == "+8 min  Earlier signalling problems"
         named = page.get_by_role("button", name=re.compile("Aylesbury Vale Parkway"))
         assert named.count() == 1
-        assert "Aylesbury VP" not in (named.get_attribute("aria-label") or "")
+        assert page.get_by_role("button", name=re.compile("Aylesbury VP")).count() == 0
         # time, destination, platform and status share one line, in that order
         boxes = [
             row.locator(sel).bounding_box() for sel in (".time", ".dest", ".platform", ".status")
@@ -403,7 +403,47 @@ def test_clock_keeps_time_when_data_is_stale(browser):
         assert expected.startswith("08:1")
 
 
+def _line_beneath_cases(trains):
+    trains[0].update(
+        bus=True,
+        notCallingDestination=True,
+        status="+8 min",
+        expected="08:22",
+        delayMinutes=8,
+        platform="2",
+        platformState="confirmed",
+        platformChangedFrom="4",
+        reasons=["Signalling fault"],
+    )
+    trains[1].update(altered="Altered: terminates at Princes Risborough", status="On time")
+    trains[2].update(status="No report", reasons=[])
+    trains[3].update(status="2 min early", expected="08:57", delayMinutes=-2, reasons=[])
+
+
+def test_status_and_line_beneath_wording(browser):
+    with serve() as server:
+        page = open_page(browser, server, route=edit_trains(_line_beneath_cases))
+        rows = page.locator("button.train")
+        first = rows.nth(0)
+        assert first.locator(".status").inner_text() == "Exp 08:22"
+        assert first.locator(".plat").inner_text() == "2"
+        assert (
+            first.locator(".note").inner_text()
+            == "Bus  Not calling  +8 min  Platform was 4  Signalling fault"
+        )
+        assert rows.nth(1).locator(".status").inner_text() == "On time"
+        assert rows.nth(1).locator(".note").inner_text() == (
+            "Altered: terminates at Princes Risborough"
+        )
+        assert rows.nth(2).locator(".status").inner_text() == "No report"
+        assert rows.nth(2).locator(".note").count() == 0
+        assert rows.nth(3).locator(".status").inner_text() == "Exp 08:57"
+        assert rows.nth(3).locator(".note").inner_text() == "2 min early"
+
+
 def _long_destination(trains):
+    trains[0].update(cancelled=True, status="Cancelled", platform="12", platformState="confirmed")
+    trains[2].update(status="+8 min", expected="23:59", delayMinutes=8, platform="10")
     trains[1].update(
         destination="Haddenham & Thame Parkway & Bicester Village",
         destinationShort="Haddenham & Thame Parkway & Bicester Village",
