@@ -242,7 +242,10 @@
       : "Automatic · switches at " + data.nextChangeLabel;
   }
 
+  let trainsSeq = 0;
+
   async function refreshTrains() {
+    const seq = ++trainsSeq;
     let override = readOverride();
     if (override && state.trains && override.direction === state.trains.automaticDirection) {
       writeOverride(null); // the time-based rule now gives the same direction
@@ -251,6 +254,7 @@
     const url = "/api/departures" + (override ? "?direction=" + encodeURIComponent(override.direction) : "");
     try {
       const data = await getJSON(url);
+      if (seq !== trainsSeq) return; // a newer request (e.g. a direction switch) has replaced this one
       // Keep showing the last good trains if the server has none to give.
       if (data.trains || !state.trains || state.trains.direction !== data.direction) {
         state.trains = data;
@@ -258,6 +262,7 @@
         state.trains = Object.assign({}, state.trains, { stale: true, error: data.error });
       }
     } catch (_) {
+      if (seq !== trainsSeq) return;
       if (!state.trains) {
         state.trains = { trains: null, error: "Train times are unavailable (no connection)" };
       }
