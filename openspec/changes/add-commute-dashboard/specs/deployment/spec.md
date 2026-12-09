@@ -72,6 +72,23 @@ password. The password SHALL be stored only as a bcrypt hash on the server, neve
 - **WHEN** an uptime monitor requests `/healthz` without credentials
 - **THEN** it gets the health response, which contains no commute data
 
+### Requirement: Repeated failed logins are banned
+An IP address that fails basic authentication 5 times within 10 minutes SHALL be blocked from the
+server's web ports for 1 hour. The ban SHALL take effect for traffic to the Docker-hosted Caddy, and
+SHALL not affect SSH access rules or other IPs.
+
+#### Scenario: Password guessing
+- **WHEN** one IP gets 5 failed logins within 10 minutes
+- **THEN** its further requests to ports 80 and 443 are dropped for 1 hour
+
+#### Scenario: Owner mistypes once
+- **WHEN** the owner gets the password wrong twice and then right
+- **THEN** they are signed in and not banned
+
+#### Scenario: Ban expires
+- **WHEN** an hour has passed since a ban
+- **THEN** that IP can reach the site again
+
 ### Requirement: Secrets live only on the server
 The RTT refresh token, the TfL app key and the basic-auth hash SHALL be stored only in files on the
 server readable by the owner's account alone. GitHub SHALL hold only the deploy host and deploy key.

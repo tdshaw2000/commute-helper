@@ -185,6 +185,23 @@ apps do, so two quick merges can't run the launcher at once.
 Defaulting `COMMUTE_SITE_ADDRESS` to a bare port in `edge/compose.yaml` (as the other apps do) keeps
 scramble-challenge's CI smoke test from attempting a real certificate.
 
+**Failed-login bans (fail2ban).** The server's fail2ban only has the `sshd` jail (checked
+2026-12-09), and Caddy logs to Docker, so nothing currently sees wrong passwords. Add, alongside the
+Caddy block in scramble-challenge's `edge/`:
+
+- a `log` block in the commute site writing JSON access logs to `/var/log/caddy/access.log`, a host
+  directory bind-mounted into the Caddy container, with size-based rotation;
+- `edge/fail2ban/filter.d/caddy-auth.conf` matching JSON lines with `"status":401` and capturing
+  `remote_ip`;
+- `edge/fail2ban/jail.d/caddy-auth.local`: `maxretry = 5`, `findtime = 10m`, `bantime = 1h`,
+  `port = http,https`, **`chain = DOCKER-USER`**. Traffic to a published Docker port never passes
+  the host's `INPUT` chain, so a ban there would have no effect.
+
+Docker's default iptables NAT keeps the real client address, so `remote_ip` is the attacker's IP, not
+a Docker one. Only the commute site logs, so other apps are unaffected until they opt in.
+*Alternative:* Caddy rate-limiting plugin. Rejected: needs a custom Caddy build, which the shared
+stack doesn't use.
+
 **Address:** `commute.tds-hub.duckdns.org` resolves through DuckDNS's wildcard under `tds-hub`, so
 Caddy's normal HTTP-01 challenge works; no new DuckDNS name is needed.
 
@@ -215,8 +232,12 @@ owner's existing apps (exploration §0, §6).
   hash before reload.
 - [Adding the Caddy block recreates the shared Caddy container] → A few seconds' downtime for all apps
   on the first setup only; later Caddyfile edits use `caddy reload`.
-- [Basic auth exposes a login prompt publicly] → bcrypt hash, long password, and the server's existing
-  blocking of repeated bad requests; `/healthz` is the only unauthenticated path and holds no data.
+- [Basic auth exposes a login prompt publicly] → bcrypt hash, long password, and a fail2ban jail on
+  repeated 401s; `/healthz` is the only unauthenticated path and holds no data.
+- [A fail2ban jail on the wrong chain silently does nothing] → The live check (task 9.7) bans a test IP
+  and confirms requests from it are dropped, then unbans it.
+- [The owner locks themselves out] → 5 tries in 10 minutes is generous; the runbook gives
+  `sudo fail2ban-client set caddy-auth unbanip <ip>`.
 
 ## Migration Plan
 
@@ -230,18 +251,19 @@ First deploy, following the runbook (`docs/runbook.md`, modelled on puzzle-train
    `DEPLOY_HOST` and `DEPLOY_SSH_KEY` to the repo's secrets, delete the key files.
 4. Make the GHCR package public; re-run the failed `deploy` job; it reports deployed.
 5. Merge the scramble-challenge PR with the site block; on the server copy `edge/` files to
-   `~/apps/caddy/`, add the three `COMMUTE_*` values to its `.env`, `docker compose up -d`, validate.
+   `~/apps/caddy/`, create `/var/log/caddy`, add the three `COMMUTE_*` values to its `.env`,
+   `docker compose up -d`, validate. Install the fail2ban filter and jail, `sudo systemctl reload
+   fail2ban`, and check `sudo fail2ban-client status caddy-auth`.
 6. Open the page, sign in, confirm live trains and Tube status; check `/healthz`; record fresh
    fixtures from the server.
 
 **Rollback:** automatic for unhealthy images. By hand: pin an older digest in
 `/srv/commute-helper/.env` and `docker compose up -d --wait web`. To take the app off the server
 entirely: remove the Caddy block and reload, then `docker compose down` in `/srv/commute-helper`.
+To remove the ban rule: delete the jail file and reload fail2ban.
 
 ## Open Questions
 
-- Whether the server's existing protection against repeated bad requests watches Caddy's logs, and
-  so covers failed basic-auth attempts here. Worth confirming during setup; it doesn't change the design.
 
 - Exact pinned RTT `Version` value: read from `/api/info` on the box when the first fixtures are
   recorded during implementation. Doesn't change the approach.
