@@ -248,6 +248,8 @@ def _segments(command):
     return [seg for seg in segments if seg]
 
 
+GH_API_WORDS = re.compile(r"(^|[\s/])gh\s+api\b")
+GRAPHQL_FROM_FILE = re.compile(r"\bgh\s+api\s+graphql\b.*(query=@|--input\b)", re.DOTALL)
 ENV_WORD = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 PULLS_PATH = re.compile(r"^/?repos/[^/\s$?`]+/[^/\s$?`]+/pulls(/\d+(/[A-Za-z0-9_/]+)?)?/?$")
 
@@ -317,7 +319,8 @@ def rest_actions(command):
         call = parse_gh_api(seg)
         text = " ".join(seg)
         if call is None:
-            if strip_env(seg)[:2] == ["gh", "api"] and "pulls" in text:
+            # Wrapped (sudo, command, env -i, /usr/bin/gh...) or unreadable: fail closed.
+            if GH_API_WORDS.search(text) and "pulls" in text:
                 return None
             continue
         path, method, fields = call["path"], call["method"], call["fields"]
@@ -387,6 +390,8 @@ def wants(event):
         return "auto-merge", None
     if tool == "Bash":
         command = str(args.get("command") or "").replace("\\\n", " ")  # join continuations
+        if GRAPHQL_FROM_FILE.search(command):
+            return "unreadable-api", None  # a mutation in a file can't be checked
         if API_AUTO_MERGE in command or REST_AUTO_MERGE.search(command):
             return "auto-merge", None
         if API_MERGE.search(command):
