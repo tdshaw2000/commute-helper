@@ -39,10 +39,14 @@ options that were considered).
   `Europe/London`, or every time is an hour out in summer.
 - `locationMetadata.platform` was `{"planned": "3", "forecast": "3"}` with no `actual`, even 6 minutes
   before departure. The spec says `forecast` is "not currently used"; it is populated.
-- Working assumption until checked: platform **confirmed** = `actual` present; otherwise show
-  `forecast` (or `planned`) marked **not yet confirmed**. An evening sample at Marylebone, where
-  platforms are announced late, will confirm or correct this before a proposal.
-- The raw response is saved on the box (`~/rtt-sample.json`) for use as a recorded fixture.
+- **Confirmed at Marylebone (MYB→AYS, 2026-12-09 09:00 and 09:19):** before the train is in,
+  platform is `{"planned": "5", "forecast": "5"}`; once it is at the platform it becomes
+  `{"planned": "5", "actual": "5"}` (`forecast` disappears) and `temporalData.status` is `AT_PLATFORM`.
+  Rule: `actual` present = **confirmed**; else `forecast` or `planned` = **not yet confirmed**;
+  none = **unknown**. Trains wait at Marylebone a long time, so the 09:56 was confirmed 37 minutes out.
+- `filterTo=AYS` includes trains running on to Aylesbury Vale Parkway, which is correct: they call
+  at Aylesbury. The page shows the train's real destination.
+- The raw response is saved on the box (`~/rtt-sample.json`, `~/rtt-sample-myb.json`) for use as a recorded fixture.
 
 ## 1. Realtime Trains (RTT) API — what the spec actually says
 
@@ -319,10 +323,9 @@ second change = 6 (getting it onto the box, then recording more real fixtures th
 
 ## 10. Open items
 
-1. **Platform semantics:** evening Marylebone sample pending (owner running it ~17:00 on 2026-12-09).
-2. **Always Free reclaim:** the box hosts several apps; owner to confirm it has never been flagged
+1. **Always Free reclaim:** the box hosts several apps; owner to confirm it has never been flagged
    as idle. Not a design question for this app.
-3. **RTT attribution:** check RTT's legal page for any attribution requirement before shipping.
+2. **RTT attribution:** check RTT's legal page for any attribution requirement before shipping.
 
 ## Sources
 
