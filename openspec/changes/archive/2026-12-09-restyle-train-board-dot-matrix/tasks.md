@@ -31,5 +31,5 @@
 
 ## 6. Ship
 
-- [ ] 6.1 Open the code PR as a draft, run the reviewer, merge once review and CI pass, and follow the deploy run until it is green
-- [ ] 6.2 Owner checks the live board on their phone in light and dark mode; tick when the owner confirms
+- [x] 6.1 Open the code PR as a draft, run the reviewer, merge once review and CI pass, and follow the deploy run until it is green
+- [x] 6.2 Owner checks the live board on their phone in light and dark mode; tick when the owner confirms
