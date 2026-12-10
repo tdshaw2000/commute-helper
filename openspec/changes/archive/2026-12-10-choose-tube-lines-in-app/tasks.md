@@ -24,7 +24,7 @@ Test-first throughout: write the failing test, then the code. Tests stay offline
 ## 3. Integration
 
 - [x] 3.1 Run `uv run ruff check . && uv run ruff format --check .` and `uv run pytest`; all pass
-- [ ] 3.2 After deploy, on the owner's phone: add a line, reload, reset to defaults; owner confirms
+- [x] 3.2 After deploy, on the owner's phone: add a line, reload, reset to defaults; owner confirms
 
 ## Workflow follow-up
 
