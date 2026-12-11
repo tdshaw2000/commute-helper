@@ -56,6 +56,11 @@
   const SVG_NS = "http://www.w3.org/2000/svg";
   const DOT_BORDER = 2; // lit dots round the number
   const DOT_MAX_WIDTH = 20; // the platform column is 2em, and dots are 0.1em apart
+  // Every one-digit platform gets the same size box, as wide as the widest digit; a narrower
+  // digit ("1") is centred in it.
+  const DIGIT_WIDTH = Math.max(
+    ...[..."0123456789"].map((digit) => BOLD_DOTS[digit][0].length),
+  );
 
   const $ = (id) => document.getElementById(id);
   const state = {
@@ -191,12 +196,13 @@
   function platformDots(text) {
     const glyphs = [...text].map((char) => BOLD_DOTS[char]);
     if (!glyphs.length || glyphs.some((glyph) => !glyph)) return null;
-    const inner = glyphs.reduce((sum, glyph) => sum + glyph[0].length, glyphs.length - 1);
+    const drawn = glyphs.reduce((sum, glyph) => sum + glyph[0].length, glyphs.length - 1);
+    const inner = /^[0-9]$/.test(text) ? Math.max(drawn, DIGIT_WIDTH) : drawn;
     const width = inner + 2 * DOT_BORDER;
     const height = 7 + 2 * DOT_BORDER;
     if (width > DOT_MAX_WIDTH) return null;
     const unlit = new Set();
-    let left = DOT_BORDER;
+    let left = DOT_BORDER + Math.floor((inner - drawn) / 2);
     for (const glyph of glyphs) {
       glyph.forEach((row, r) => {
         [...row].forEach((dot, c) => {
