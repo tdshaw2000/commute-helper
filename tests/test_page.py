@@ -425,6 +425,24 @@ def test_confirmed_platform_is_a_block_of_dots_with_the_number_unlit(browser):
         assert block["inCell"]
 
 
+def test_every_single_digit_box_is_the_same_size(browser):
+    glyphs = _bold_dots()
+
+    def digits(trains):
+        for i, train in enumerate(trains):
+            train.update(platform=str(i + 1), platformState="confirmed", platformChangedFrom=None)
+
+    with serve() as server:
+        page = open_page(browser, server, route=edit_trains(digits))
+        blocks = [_dot_block(page, row) for row in range(page.locator("button.train").count())]
+        assert len(blocks) >= 2
+        assert {(b["w"], b["h"]) for b in blocks} == {(10, 11)}
+        assert len({round(b["box"][0], 1) for b in blocks}) == 1
+        # the narrow "1" (4 dots) sits in the middle of the 6-dot space the other digits use
+        assert _unlit(blocks[0]) == _pattern_cells("1", glyphs, left=3)
+        assert _unlit(blocks[1]) == _pattern_cells("2", glyphs)
+
+
 def test_two_digit_confirmed_platform(browser):
     glyphs = _bold_dots()
     with serve() as server:
