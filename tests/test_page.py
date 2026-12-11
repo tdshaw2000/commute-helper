@@ -306,7 +306,12 @@ def test_board_colours_in_both_schemes(browser, scheme):
                 const rows = [...document.querySelectorAll('button.train')];
                 return {
                     board: css(document.querySelector('#board')),
-                    plats: rows.slice(0, 4).map(r => css(r.querySelector('.plat'))),
+                    plats: rows.slice(1, 4).map(r => css(r.querySelector('.plat'))),
+                    dots: (() => { const svg = rows[0].querySelector('svg.plat-dots');
+                        return {fill: getComputedStyle(svg).fill,
+                                circleFills: [...new Set([...svg.querySelectorAll('circle')]
+                                    .map(c => getComputedStyle(c).fill))],
+                                plat: rows[0].querySelector('.plat'), text: svg.textContent}; })(),
                     cancelled: ['.time', '.dest', '.status'].map(
                         s => css(rows[3].querySelector(s))),
                     cancelledRow: css(rows[3]),
@@ -314,15 +319,22 @@ def test_board_colours_in_both_schemes(browser, scheme):
             }"""
         )
         assert styles["board"]["bg"] == BLACK and styles["board"]["color"] == AMBER
-        confirmed, unconfirmed, unknown, _ = styles["plats"]
-        assert (confirmed["color"], confirmed["bg"], confirmed["text"]) == (BLACK, AMBER, "3")
+        unconfirmed, unknown, _ = styles["plats"]
+        # a confirmed platform is a block of amber dots (no solid background, no text)
+        assert styles["dots"] == {
+            "fill": AMBER,
+            "circleFills": [AMBER],
+            "plat": None,
+            "text": "",
+        }, styles["dots"]
         assert unconfirmed["color"] == AMBER and unconfirmed["text"] == "4"
         assert unconfirmed["bg"] in ("rgba(0, 0, 0, 0)", BLACK)
         assert unknown["color"] == AMBER and unknown["text"] == "-"
         for part in styles["cancelled"] + [styles["cancelledRow"]]:
             assert part["color"] == AMBER and part["deco"] == "none" and part["opacity"] == "1"
         assert styles["cancelled"][2]["text"] == "Cancelled"
-        # nothing on the board is any colour but amber (black only on the amber platform block)
+        # nothing on the board is any colour but amber (black only on the fallback solid block,
+        # which these trains do not use)
         colours = page.evaluate(
             """() => [...document.querySelectorAll('#board *')]
                 .filter(el => el.childNodes.length && [...el.childNodes].some(
@@ -330,9 +342,154 @@ def test_board_colours_in_both_schemes(browser, scheme):
                 .map(el => [getComputedStyle(el).color, el.className])"""
         )
         for colour, name in colours:
-            assert colour == AMBER or (colour == BLACK and "confirmed" in name), (colour, name)
+            assert colour == AMBER, (colour, name)
         page_bg = page.evaluate("getComputedStyle(document.body).backgroundColor")
         assert page_bg == (BLACK if scheme == "dark" else "rgb(255, 255, 255)")
+
+
+# --- confirmed platform drawn in dots (change restyle-confirmed-platform-dots) -------------------
+
+
+def _bold_dots():
+    import importlib.util
+    from pathlib import Path
+
+    script = Path(__file__).resolve().parents[1] / "scripts" / "dot_glyphs.py"
+    spec = importlib.util.spec_from_file_location("dot_glyphs", script)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.read_patterns()
+
+
+def _confirm(platform, row=0):
+    def edit(trains):
+        trains[row].update(platform=platform, platformState="confirmed", platformChangedFrom=None)
+
+    return edit
+
+
+def _dot_block(page, row=0):
+    """viewBox size, lit cells, unlit cells, box size in px, font size in px and words."""
+    return (
+        page.locator("button.train")
+        .nth(row)
+        .evaluate(
+            """(row) => {
+            const svg = row.querySelector('.platform svg.plat-dots');
+            if (!svg) return null;
+            const [,, w, h] = svg.getAttribute('viewBox').split(' ').map(Number);
+            const lit = [...svg.querySelectorAll('circle')].map(
+                c => [Number(c.getAttribute('cx')) - 0.5, Number(c.getAttribute('cy')) - 0.5,
+                      Number(c.getAttribute('r'))]);
+            const box = svg.getBoundingClientRect();
+            const cell = svg.parentElement.getBoundingClientRect();
+            return {w, h, lit, box: [box.width, box.height], aria: svg.getAttribute('aria-hidden'),
+                    inCell: box.left >= cell.left - 0.5 && box.right <= cell.right + 0.5,
+                    font: parseFloat(getComputedStyle(svg.parentElement).fontSize),
+                    words: row.querySelector('.platform .visually-hidden').textContent};
+        }"""
+        )
+    )
+
+
+def _unlit(block):
+    lit = {(x, y) for x, y, _ in block["lit"]}
+    return {(x, y) for x in range(block["w"]) for y in range(block["h"])} - lit
+
+
+def _pattern_cells(text, glyphs, left=2, top=2):
+    cells, x = set(), left
+    for char in text:
+        rows = glyphs[char]
+        cells |= {
+            (x + c, top + r) for r, row in enumerate(rows) for c, d in enumerate(row) if d == "#"
+        }
+        x += len(rows[0]) + 1
+    return cells
+
+
+def test_confirmed_platform_is_a_block_of_dots_with_the_number_unlit(browser):
+    glyphs = _bold_dots()
+    with serve() as server:
+        page = open_page(browser, server, route=edit_trains(_confirm("3")))
+        block = _dot_block(page)
+        assert block is not None
+        assert (block["w"], block["h"]) == (10, 11)
+        assert _unlit(block) == _pattern_cells("3", glyphs)
+        assert {r for *_, r in block["lit"]} == {0.5}  # dots touch, as the font's do
+        assert block["aria"] == "true"
+        assert block["words"] == "Platform 3, confirmed"
+        # dots are the lettering's size: 0.1em apart, so 1.0em x 1.1em
+        width, height = block["box"]
+        assert abs(width - 1.0 * block["font"]) < 0.5 and abs(height - 1.1 * block["font"]) < 0.5
+        assert block["inCell"]
+
+
+def test_two_digit_confirmed_platform(browser):
+    glyphs = _bold_dots()
+    with serve() as server:
+        page = open_page(browser, server, width=320, height=640, route=edit_trains(_confirm("12")))
+        block = _dot_block(page)
+        assert (block["w"], block["h"]) == (15, 11)
+        assert _unlit(block) == _pattern_cells("12", glyphs)
+        assert block["inCell"], block
+        assert block["words"] == "Platform 12, confirmed"
+
+
+@pytest.mark.parametrize("platform", ["2b", "ABCD", "3-", "Q"])
+def test_platform_that_cannot_be_drawn_in_dots_keeps_the_solid_block(browser, platform):
+    with serve() as server:
+        page = open_page(browser, server, route=edit_trains(_confirm(platform)))
+        row = page.locator("button.train").first
+        assert row.locator("svg").count() == 0
+        box = row.locator(".plat.confirmed")
+        assert box.inner_text() == platform
+        assert box.get_attribute("aria-hidden") == "true"
+        colours = box.evaluate(
+            "b => [getComputedStyle(b).color, getComputedStyle(b).backgroundColor]"
+        )
+        assert colours == [BLACK, AMBER]
+        words = row.locator(".visually-hidden", has_text=f"Platform {platform}, confirmed")
+        assert words.count() == 1
+
+
+@pytest.mark.parametrize("width", [320, 390, 430])
+def test_confirmed_platform_does_not_make_the_row_taller(browser, width):
+    def unconfirmed(trains):
+        trains[0].update(platform="3", platformState="unconfirmed", platformChangedFrom=None)
+
+    heights = {}
+    with serve() as server:
+        for name, edit in (("dots", _confirm("3")), ("plain", unconfirmed)):
+            page = open_page(browser, server, width=width, route=edit_trains(edit))
+            heights[name] = page.locator("button.train").first.bounding_box()["height"]
+            page.context.close()
+    assert heights["dots"] <= heights["plain"] + 0.5, heights
+
+
+def test_dot_block_shows_in_forced_colours(browser):
+    with serve() as server:
+        context = browser.new_context(
+            viewport={"width": 390, "height": 844}, forced_colors="active"
+        )
+        try:
+            page = context.new_page()
+            page.clock.install(time=ANCHOR)
+            page.route("**/api/departures*", edit_trains(_confirm("3")))
+            page.goto(server.url)
+            page.wait_for_selector("svg.plat-dots")
+            fill, text = page.evaluate(
+                """() => {
+                    const probe = document.createElement('span');
+                    probe.style.color = 'CanvasText';
+                    document.body.append(probe);
+                    return [getComputedStyle(document.querySelector('svg.plat-dots')).fill,
+                            getComputedStyle(probe).color];
+                }"""
+            )
+        finally:
+            context.close()
+        assert fill == text, (fill, text)
 
 
 def test_unconfirmed_platform_has_no_visible_note(browser):
@@ -426,7 +583,8 @@ def test_status_and_line_beneath_wording(browser):
         rows = page.locator("button.train")
         first = rows.nth(0)
         assert first.locator(".status").inner_text() == "Exp 08:22"
-        assert first.locator(".plat").inner_text() == "2"
+        assert first.locator("svg.plat-dots").count() == 1
+        assert first.locator(".visually-hidden", has_text="Platform 2, confirmed").count() == 1
         assert (
             first.locator(".note").inner_text()
             == "Bus  Not calling  +8 min  Platform was 4  Signalling fault"
