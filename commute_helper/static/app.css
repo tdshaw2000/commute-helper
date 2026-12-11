@@ -94,7 +94,11 @@ p { margin: 0; }
 .dest { overflow-wrap: anywhere; }
 .platform { text-align: center; }
 .plat { display: block; padding: 1px 0; font-weight: 700; line-height: 1.15; }
-.plat.confirmed { background: var(--amber); color: #000; }
+.plat.confirmed { background: var(--amber); color: #000; } /* only for platforms dots can't draw */
+.plat-dots { display: inline-block; vertical-align: middle; fill: var(--amber); }
+@media (forced-colors: active) {
+  .plat-dots { fill: CanvasText; }
+}
 .status { text-align: right; white-space: nowrap; }
 .note { grid-column: 2 / -1; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .details { padding: 0 0 6px 3.1em; font-size: 15px; line-height: 1.75; }
